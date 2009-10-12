@@ -70,8 +70,6 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
   if (wsp->ws_flags & WRDSF_REUSE)
     {
       wsp->ws_wordn = wsp->ws_wordc + 1;
-      if (wsp->ws_flags & WRDSF_DOOFFS)
-	wsp->ws_wordn += wsp->ws_offs;
       if (!(wsp->ws_flags & WRDSF_APPEND))
 	wsp->ws_wordc = 0;
     }
@@ -81,6 +79,8 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
       wsp->ws_wordc = 0;
       wsp->ws_wordn = 0;
     }
+  if (wsp->ws_flags & WRDSF_DOOFFS)
+    wsp->ws_wordn += wsp->ws_offs;
   
   wsp->ws_endp = 0;
   return 0;
