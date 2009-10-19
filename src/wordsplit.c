@@ -23,6 +23,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include <string.h>
+#include <stdio.h>
 #include <wordsplit.h>
 
 #include <error.h>
