@@ -26,7 +26,11 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-#include <gettext.h>
+#if ENABLE_NLS
+# include <gettext.h>
+#else
+# define gettext(msgid) msgid
+#endif
 #define _(msgid) gettext (msgid)
 #define N_(msgid) msgid
 
