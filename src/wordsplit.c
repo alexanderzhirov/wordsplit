@@ -1139,7 +1139,7 @@ scan_word (struct wordsplit *wsp, size_t start)
   return _WRDS_OK;
 }
 
-static char quote_transtab[] = "\\\\a\ab\bf\fn\nr\rt\tv\v";
+static char quote_transtab[] = "\\\\\"\"a\ab\bf\fn\nr\rt\tv\v";
 
 int
 wordsplit_c_unquote_char (int c)
