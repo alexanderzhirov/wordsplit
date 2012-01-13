@@ -86,9 +86,28 @@ _wsplt_nomem (struct wordsplit *wsp)
   return wsp->ws_errno;
 }
 
+static void
+wordsplit_init0 (struct wordsplit *wsp)
+{
+  if (wsp->ws_flags & WRDSF_REUSE)
+    {
+      if (!(wsp->ws_flags & WRDSF_APPEND))
+	wordsplit_free_words (wsp);
+    }
+  else
+    {
+      wsp->ws_wordv = NULL;
+      wsp->ws_wordc = 0;
+      wsp->ws_wordn = 0;
+    }
+
+  wsp->ws_errno = 0;
+  wsp->ws_head = wsp->ws_tail = NULL;
+}
+
 static int
 wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
-		   int flags)
+		int flags)
 {
   wsp->ws_flags = flags;
 
@@ -141,24 +160,13 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
   if (!(wsp->ws_flags & WRDSF_COMMENT))
     wsp->ws_comment = NULL;
 
-  if (wsp->ws_flags & WRDSF_REUSE)
-    {
-      if (!(wsp->ws_flags & WRDSF_APPEND))
-	wordsplit_free_words (wsp);
-    }
-  else
-    {
-      wsp->ws_wordv = NULL;
-      wsp->ws_wordc = 0;
-      wsp->ws_wordn = 0;
-    }
-
   if (!(wsp->ws_flags & WRDSF_CLOSURE))
     wsp->ws_closure = NULL;
-  
+
   wsp->ws_endp = 0;
-  wsp->ws_errno = 0;
-  wsp->ws_head = wsp->ws_tail = NULL;
+
+  wordsplit_init0 (wsp);
+
   return 0;
 }
 
@@ -177,7 +185,7 @@ alloc_space (struct wordsplit *wsp, size_t count)
   else if (wsp->ws_wordn < offs + wsp->ws_wordc + count)
     {
       newalloc = offs + wsp->ws_wordc +
-	count > ALLOC_INCR ? count : ALLOC_INCR;
+	(count > ALLOC_INCR ? count : ALLOC_INCR);
       ptr = realloc (wsp->ws_wordv, newalloc * sizeof (ptr[0]));
     }
   else
@@ -195,14 +203,14 @@ alloc_space (struct wordsplit *wsp, size_t count)
 
 
 /* Node state flags */
-#define _WSNF_NULL     0x01     /* null node (a noop) */
+#define _WSNF_NULL     0x01	/* null node (a noop) */
 #define _WSNF_WORD     0x02	/* node contains word in v.word */
 #define _WSNF_QUOTE    0x04	/* text is quoted */
 #define _WSNF_NOEXPAND 0x08	/* text is not subject to expansion */
 #define _WSNF_JOIN     0x10	/* node must be joined with the next node */
 #define _WSNF_SEXP     0x20	/* is a sed expression */
 
-#define _WSNF_EMPTYOK  0x0100   /* special flag indicating that
+#define _WSNF_EMPTYOK  0x0100	/* special flag indicating that
 				   wordsplit_add_segm must add the
 				   segment even if it is empty */
 
@@ -367,8 +375,7 @@ wsnode_insert (struct wordsplit *wsp, struct wordsplit_node *node,
 }
 
 static int
-wordsplit_add_segm (struct wordsplit *wsp, size_t beg, size_t end,
-		       int flg)
+wordsplit_add_segm (struct wordsplit *wsp, size_t beg, size_t end, int flg)
 {
   struct wordsplit_node *node;
   int rc;
@@ -378,7 +385,7 @@ wordsplit_add_segm (struct wordsplit *wsp, size_t beg, size_t end,
   rc = wsnode_new (wsp, &node);
   if (rc)
     return rc;
-  node->flags = flg & ~(_WSNF_WORD|_WSNF_EMPTYOK);
+  node->flags = flg & ~(_WSNF_WORD | _WSNF_EMPTYOK);
   node->v.segm.beg = beg;
   node->v.segm.end = end;
   wsnode_append (wsp, node);
@@ -413,7 +420,7 @@ wordsplit_dump_nodes (struct wordsplit *wsp)
       else
 	wsp->ws_debug ("%4d: %p: %#04x (%s):%.*s;",
 		       n, p, p->flags, wsnode_flagstr (p->flags),
-		       (int)(p->v.segm.end - p->v.segm.beg),
+		       (int) (p->v.segm.end - p->v.segm.beg),
 		       wsp->ws_input + p->v.segm.beg);
     }
 }
@@ -501,7 +508,12 @@ wsnode_quoteremoval (struct wordsplit *wsp)
 	      p->v.word = newstr;
 	      p->flags |= _WSNF_WORD;
 	    }
-	  uqfn (p->v.word, str, slen);
+
+	  if (wsp->ws_flags & WRDSF_ESCAPE)
+	    wordsplit_general_unquote_copy (p->v.word, str, slen,
+				            wsp->ws_escape);
+	  else
+	    uqfn (p->v.word, str, slen);
 	}
     }
   return 0;
@@ -674,7 +686,7 @@ wordsplit_find_env (struct wordsplit *wsp, const char *name, size_t len)
 	{
 	  size_t j;
 	  const char *var = wsp->ws_env[i];
-	  
+
 	  for (j = 0; j < len; j++)
 	    if (name[j] != var[j])
 	      break;
@@ -810,8 +822,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 
 	  ws.ws_delim = wsp->ws_delim;
 	  if (wordsplit (value, &ws,
-			    WRDSF_NOVAR | WRDSF_NOCMD |
-			    WRDSF_DELIM | WRDSF_SQUEEZE_DELIMS))
+			 WRDSF_NOVAR | WRDSF_NOCMD | WRDSF_DELIM | WRDSF_WS))
 	    {
 	      wordsplit_free (&ws);
 	      return 1;
@@ -907,6 +918,24 @@ node_expand_vars (struct wordsplit *wsp, struct wordsplit_node *node)
   return 0;
 }
 
+/* Remove NULL lists */
+static void
+wsnode_nullelim (struct wordsplit *wsp)
+{
+  struct wordsplit_node *p;
+
+  for (p = wsp->ws_head; p;)
+    {
+      struct wordsplit_node *next = p->next;
+      if (p->flags & _WSNF_NULL)
+	{
+	  wsnode_remove (wsp, p);
+	  wsnode_free (p);
+	}
+      p = next;
+    }
+}
+
 static int
 wordsplit_varexp (struct wordsplit *wsp)
 {
@@ -921,24 +950,13 @@ wordsplit_varexp (struct wordsplit *wsp)
       p = next;
     }
 
-  /* Remove NULL lists */
-  for (p = wsp->ws_head; p;)
-    {
-      struct wordsplit_node *next = p->next;
-      if (p->flags & _WSNF_NULL)
-	{
-	  wsnode_remove (wsp, p);
-	  wsnode_free (p);
-	}
-      p = next;
-    }
-
+  wsnode_nullelim (wsp);
   return 0;
 }
 
 /* Strip off any leading and trailing whitespace.  This function is called
    right after the initial scanning, therefore it assumes that every
-   node in the list is a text reference node. */ 
+   node in the list is a text reference node. */
 static void
 wordsplit_trimws (struct wordsplit *wsp)
 {
@@ -950,17 +968,21 @@ wordsplit_trimws (struct wordsplit *wsp)
 
       if (p->flags & _WSNF_QUOTE)
 	continue;
-      
+
       /* Skip leading whitespace: */
       for (n = p->v.segm.beg; n < p->v.segm.end && ISWS (wsp->ws_input[n]);
 	   n++)
 	;
       p->v.segm.beg = n;
       /* Trim trailing whitespace */
-      for (n = p->v.segm.end; n > p->v.segm.beg && ISWS (wsp->ws_input[n-1]);
-	   n--);
+      for (n = p->v.segm.end;
+	   n > p->v.segm.beg && ISWS (wsp->ws_input[n - 1]); n--);
       p->v.segm.end = n;
+      if (p->v.segm.beg == p->v.segm.end)
+	p->flags |= _WSNF_NULL;
     }
+
+  wsnode_nullelim (wsp);
 }
 
 static int
@@ -1002,10 +1024,20 @@ skip_delim (struct wordsplit *wsp)
   size_t start = wsp->ws_endp;
   if (wsp->ws_flags & WRDSF_SQUEEZE_DELIMS)
     {
-      do
-	start++;
-      while (start < wsp->ws_len
-	     && ISDELIM (wsp, wsp->ws_input[start]));
+      if ((wsp->ws_flags & WRDSF_RETURN_DELIMS) &&
+	  ISDELIM (wsp, wsp->ws_input[start]))
+	{
+	  int delim = wsp->ws_input[start];
+	  do
+	    start++;
+	  while (start < wsp->ws_len && delim == wsp->ws_input[start]);
+	}
+      else
+	{
+	  do
+	    start++;
+	  while (start < wsp->ws_len && ISDELIM (wsp, wsp->ws_input[start]));
+	}
       start--;
     }
 
@@ -1015,9 +1047,9 @@ skip_delim (struct wordsplit *wsp)
   return start;
 }
 
-#define _WRDS_EOF  0
-#define _WRDS_OK   1
-#define _WRDS_ERR  2
+#define _WRDS_EOF   0
+#define _WRDS_OK    1
+#define _WRDS_ERR   2
 
 static int
 scan_qstring (struct wordsplit *wsp, size_t start, size_t * end)
@@ -1032,7 +1064,7 @@ scan_qstring (struct wordsplit *wsp, size_t start, size_t * end)
       j++;
   if (j < len && command[j] == q)
     {
-      int flags = _WSNF_QUOTE|_WSNF_EMPTYOK;
+      int flags = _WSNF_QUOTE | _WSNF_EMPTYOK;
       if (q == '\'')
 	flags |= _WSNF_NOEXPAND;
       if (wordsplit_add_segm (wsp, start + 1, j, flags))
@@ -1100,7 +1132,8 @@ scan_word (struct wordsplit *wsp, size_t start)
 		  continue;
 		}
 
-	      if (command[i] == '\'' || command[i] == '"')
+	      if (((wsp->ws_flags & WRDSF_SQUOTE) && command[i] == '\'') ||
+		  ((wsp->ws_flags & WRDSF_DQUOTE) && command[i] == '"'))
 		{
 		  if (join && wsp->ws_tail)
 		    wsp->ws_tail->flags |= _WSNF_JOIN;
@@ -1121,11 +1154,7 @@ scan_word (struct wordsplit *wsp, size_t start)
     }
   else if (wsp->ws_flags & WRDSF_RETURN_DELIMS)
     {
-      do
-	{
-	  i++;
-	}
-      while (i < len && ISDELIM (wsp, command[i]));
+      i++;
     }
   else if (!(wsp->ws_flags & WRDSF_SQUEEZE_DELIMS))
     flags |= _WSNF_EMPTYOK;
@@ -1135,7 +1164,8 @@ scan_word (struct wordsplit *wsp, size_t start)
   if (wordsplit_add_segm (wsp, start, i, flags))
     return _WRDS_ERR;
   wsp->ws_endp = i;
-
+  if (wsp->ws_flags & WRDSF_INCREMENTAL)
+    return _WRDS_EOF;
   return _WRDS_OK;
 }
 
@@ -1197,7 +1227,7 @@ wordsplit_c_quoted_length (const char *str, int quote_hex, int *quote)
     {
       if (strchr (" \"", *str))
 	*quote = 1;
-      
+
       if (*str == ' ')
 	len++;
       else if (*str == '"')
@@ -1215,6 +1245,21 @@ wordsplit_c_quoted_length (const char *str, int quote_hex, int *quote)
 	}
     }
   return len;
+}
+
+void
+wordsplit_general_unquote_copy (char *dst, const char *src, size_t n,
+				   const char *escapable)
+{
+  int i;
+
+  for (i = 0; i < n;)
+    {
+      if (src[i] == '\\' && i < n && strchr (escapable, src[i + 1]))
+	i++;
+      *dst++ = src[i++];
+    }
+  *dst = 0;
 }
 
 void
@@ -1335,44 +1380,32 @@ wordsplit_c_quote_copy (char *dst, const char *src, int quote_hex)
     }
 }
 
-int
-wordsplit_len (const char *command, size_t len, struct wordsplit *wsp,
-		  int flags)
+static int
+wordsplit_process_list (struct wordsplit *wsp, size_t start)
 {
-  int rc;
-  size_t start = 0;
-
-  rc = wordsplit_init (wsp, command, len, flags);
-  if (rc)
-    return rc;
-
-  if (wsp->ws_flags & WRDSF_SHOWDBG)
-    wsp->ws_debug ("Input:%.*s;", (int)len, command);
-
   if (wsp->ws_flags & WRDSF_NOSPLIT)
     {
       /* Treat entire input as a quoted argument */
-      if (wordsplit_add_segm (wsp, 0, len, _WSNF_QUOTE))
+      if (wordsplit_add_segm (wsp, start, wsp->ws_len, _WSNF_QUOTE))
 	return wsp->ws_errno;
     }
   else
     {
+      int rc;
+
       while ((rc = scan_word (wsp, start)) == _WRDS_OK)
 	start = skip_delim (wsp);
       /* Make sure tail element is not joinable */
       if (wsp->ws_tail)
 	wsp->ws_tail->flags &= ~_WSNF_JOIN;
+      if (rc == _WRDS_ERR)
+	return wsp->ws_errno;
     }
 
   if (wsp->ws_flags & WRDSF_SHOWDBG)
     {
       wsp->ws_debug ("Initial list:");
       wordsplit_dump_nodes (wsp);
-    }
-  if (rc)
-    {
-      wordsplit_free_nodes (wsp);
-      return wsp->ws_errno;
     }
 
   if (wsp->ws_flags & WRDSF_WS)
@@ -1385,7 +1418,7 @@ wordsplit_len (const char *command, size_t len, struct wordsplit *wsp,
 	  wordsplit_dump_nodes (wsp);
 	}
     }
-  
+
   /* Expand variables (FIXME: & commands) */
   if (!(wsp->ws_flags & WRDSF_NOVAR))
     {
@@ -1419,10 +1452,75 @@ wordsplit_len (const char *command, size_t len, struct wordsplit *wsp,
 	  wsp->ws_debug ("Coalesced list:");
 	  wordsplit_dump_nodes (wsp);
 	}
-
-      wordsplit_finish (wsp);
     }
   while (0);
+  return wsp->ws_errno;
+}
+
+int
+wordsplit_len (const char *command, size_t length, struct wordsplit *wsp, 
+               int flags)
+{
+  int rc;
+  size_t start;
+  const char *cmdptr;
+  size_t cmdlen;
+
+  if (!command)
+    {
+      if (!(flags & WRDSF_INCREMENTAL))
+	return EINVAL;
+
+      start = skip_delim (wsp);
+      if (wsp->ws_endp == wsp->ws_len)
+	{
+	  wsp->ws_errno = WRDSE_NOINPUT;
+	  if (wsp->ws_flags & WRDSF_SHOWERR)
+	    wordsplit_perror (wsp);
+	  return wsp->ws_errno;
+	}
+
+      cmdptr = wsp->ws_input + wsp->ws_endp;
+      cmdlen = wsp->ws_len - wsp->ws_endp;
+      wsp->ws_flags |= WRDSF_REUSE;
+      wordsplit_init0 (wsp);
+    }
+  else
+    {
+      cmdptr = command;
+      cmdlen = length;
+      start = 0;
+      rc = wordsplit_init (wsp, cmdptr, cmdlen, flags);
+      if (rc)
+	return rc;
+    }
+
+  if (wsp->ws_flags & WRDSF_SHOWDBG)
+    wsp->ws_debug ("Input:%.*s;", (int) cmdlen, cmdptr);
+
+  rc = wordsplit_process_list (wsp, start);
+  if (rc == 0 && (flags & WRDSF_INCREMENTAL))
+    {
+      while (!wsp->ws_head && wsp->ws_endp < wsp->ws_len)
+	{
+	  start = skip_delim (wsp);
+	  if (wsp->ws_flags & WRDSF_SHOWDBG)
+	    {
+	      cmdptr = wsp->ws_input + wsp->ws_endp;
+	      cmdlen = wsp->ws_len - wsp->ws_endp;
+	      wsp->ws_debug ("Restart:%.*s;", (int) cmdlen, cmdptr);
+	    }
+	  rc = wordsplit_process_list (wsp, start);
+	  if (rc)
+	    break;
+	}
+    }
+  if (rc)
+    {
+      wordsplit_free_nodes (wsp);
+      return rc;
+    }
+  wordsplit_finish (wsp);
   wordsplit_free_nodes (wsp);
   return wsp->ws_errno;
 }
@@ -1430,7 +1528,8 @@ wordsplit_len (const char *command, size_t len, struct wordsplit *wsp,
 int
 wordsplit (const char *command, struct wordsplit *ws, int flags)
 {
-  return wordsplit_len (command, strlen (command), ws, flags);
+  return wordsplit_len (command, command ? strlen (command) : 0, ws,
+			   flags);
 }
 
 void
@@ -1492,6 +1591,10 @@ wordsplit_perror (struct wordsplit *wsp)
       wsp->ws_error (_("undefined variable"));
       break;
 
+    case WRDSE_NOINPUT:
+      wsp->ws_error (_("input exhausted"));
+      break;
+
     default:
       wsp->ws_error (_("unknown error"));
     }
@@ -1501,10 +1604,11 @@ const char *_wordsplit_errstr[] = {
   N_("no error"),
   N_("missing closing quote"),
   N_("memory exhausted"),
-  N_("variable expansion and command substitution " "are not yet supported"),
+  N_("command substitution is not yet supported"),
   N_("invalid wordsplit usage"),
   N_("unbalanced curly brace"),
-  N_("undefined variable")
+  N_("undefined variable"),
+  N_("input exhausted")
 };
 int _wordsplit_nerrs =
   sizeof (_wordsplit_errstr) / sizeof (_wordsplit_errstr[0]);
