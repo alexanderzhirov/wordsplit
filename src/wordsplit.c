@@ -437,7 +437,8 @@ coalesce_segment (struct wordsplit *wsp, struct wordsplit_node *node)
     {
       len += wsnode_len (p);
     }
-  len += wsnode_len (p);
+  if (p)
+    len += wsnode_len (p);
   end = p;
 
   buf = malloc (len + 1);
@@ -1578,6 +1579,7 @@ wordsplit_perror (struct wordsplit *wsp)
 
     case WRDSE_NOSUPP:
       wsp->ws_error (_("command substitution is not yet supported"));
+      break;
 
     case WRDSE_USAGE:
       wsp->ws_error (_("invalid wordsplit usage"));
