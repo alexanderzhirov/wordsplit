@@ -36,7 +36,7 @@ struct wordsplit
                    __attribute__ ((__format__ (__printf__, 1, 2)));
 
   const char **ws_env;
-  const char *(*ws_getvar) (const char *, size_t, void *);
+  char *(*ws_getvar) (const char *, size_t, void *);
   void *ws_closure;
 
   const char *ws_input;
