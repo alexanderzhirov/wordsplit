@@ -612,8 +612,7 @@ node_split_prefix (struct wordsplit *wsp,
 static int
 find_closing_cbrace (const char *str, size_t i, size_t len, size_t * poff)
 {
-  enum
-  { st_init, st_squote, st_dquote } state = st_init;
+  enum { st_init, st_squote, st_dquote } state = st_init;
   size_t level = 1;
 
   for (; i < len; i++)
@@ -779,7 +778,9 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
     }
   else if (wsp->ws_flags & WRDSF_GETVAR)
     value = wsp->ws_getvar (str, i, wsp->ws_closure);
-
+  else
+    value = NULL;
+  
   if (!value)
     {
       if (defstr)
@@ -866,7 +867,8 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 
 	  ws.ws_delim = wsp->ws_delim;
 	  rc = wordsplit (value, &ws,
-			  WRDSF_NOVAR | WRDSF_NOCMD | WRDSF_DELIM | WRDSF_WS);
+			  WRDSF_NOVAR | WRDSF_NOCMD | WRDSF_DELIM |
+			  WRDSF_WS | WRDSF_QUOTE);
 	  free (value);
 	  if (rc)
 	    {
@@ -1192,7 +1194,11 @@ scan_word (struct wordsplit *wsp, size_t start)
 		}
 	    }
 
-	  if (ISDELIM (wsp, command[i]))
+	  if (!(wsp->ws_flags & WRDSF_NOVAR)
+	      && command[i] == '$' && command[i+1] == '{'
+	      && find_closing_cbrace (command, i + 2, len, &i) == 0)
+	    continue;
+	  else if (ISDELIM (wsp, command[i]))
 	    break;
 	  else
 	    i++;

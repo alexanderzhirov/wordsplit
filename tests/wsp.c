@@ -296,7 +296,7 @@ main (int argc, char **argv)
 	  continue;
 	}
 
-      fprintf (stderr, "%s: unrecognized argument for %s\n",
+      fprintf (stderr, "%s: unrecognized argument: %s\n",
 	       progname, opt);
       exit (1);
     }

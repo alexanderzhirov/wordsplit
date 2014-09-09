@@ -438,4 +438,72 @@ NF: 1
 [input exhausted
 ])
 
+TESTWSP([default value (defined)],[wsp-var wsp-var13 wsp39],[],
+[${FOO:-bar}],
+[NF: 1
+0: qux
+],
+[],
+[FOO=qux])
+
+TESTWSP([default value],[wsp-var wsp-var14 wsp40],[],
+[${FOO:-bar}],
+[NF: 1
+0: bar
+])
+
+TESTWSP([default error message (var defined)],[wsp-var wsp-var15 wsp41],[],
+[a ${FOO:?} test],
+[NF: 3
+0: a
+1: bar
+2: test
+],
+[],
+[FOO=bar])
+
+TESTWSP([default error message],[wsp-var wsp-var16 wsp42],[],
+[${FOO:?}],
+[NF: 0
+],
+[FOO: variable null or not set
+])
+
+TESTWSP([custom error message (defined)],[wsp-var wsp-var17 wsp43],[],
+[a ${FOO:?please define it} test],
+[NF: 3
+0: a
+1: bar
+2: test
+],
+[],
+[FOO=bar])
+
+TESTWSP([custom error message],[wsp-var wsp-var18 wsp44],[],
+[a ${FOO:?please define it} test],
+[NF: 2
+0: a
+1: test
+],
+[FOO: please define it
+])
+
+TESTWSP([alternate value (defined)],[wsp-var wsp-var19 wsp45],[],
+[a ${FOO:+isset} test],
+[NF: 3
+0: a
+1: isset
+2: test
+],
+[],
+[FOO=bar])
+
+TESTWSP([alternate value],[wsp-var wsp-var20 wsp46],[],
+[a ${FOO:+isset} test],
+[NF: 2
+0: a
+1: test
+])
+
+
 m4_popdef([TESTWSP])
