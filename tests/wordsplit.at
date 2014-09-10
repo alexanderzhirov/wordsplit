@@ -503,7 +503,9 @@ TESTWSP([alternate value],[wsp-var wsp-var20 wsp-alt wsp-alt01 wsp46],[],
 [NF: 2
 0: a
 1: test
-])
+],
+[],
+[unset FOO;])
 
 TESTWSP([getvar],[wsp-var wsp-var21 wsp-getvar wsp-getvar00 wsp47],
 [foo=bar x=quux],
