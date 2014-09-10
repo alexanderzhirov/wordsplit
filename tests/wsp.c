@@ -81,7 +81,7 @@ help ()
 {
   size_t i;
   
-  printf ("usage: %s [options]\n", progname);
+  printf ("usage: %s [options] [VAR=VALUE...]\n", progname);
   printf ("options are:\n");
   printf (" [-]trimnl\n");
   printf (" [-]plaintext\n");
@@ -161,7 +161,26 @@ make_env_kv ()
   newenv[j] = NULL;
   return newenv;
 }
-    
+
+static char *
+wsp_getvar (const char *vptr, size_t vlen, void *data)
+{
+  char **base = data;
+  int i;
+
+  for (i = 0; base[i]; i++)
+    {
+      size_t l = strcspn (base[i], "=");
+      if (l == vlen && memcmp (base[i], vptr, vlen) == 0)
+	{
+	  char *p = strdup (base[i] + vlen + 1);
+	  assert (p != NULL);
+	  return p;
+	}
+    }
+  return NULL;
+}
+
 int
 main (int argc, char **argv)
 {
@@ -174,7 +193,10 @@ main (int argc, char **argv)
                  WRDSF_ENV | WRDSF_SHOWERR;
   struct wordsplit ws;
   int next_call = 0;
-
+  char *fenvbase[128];
+  size_t fenvidx = 0;
+  size_t fenvmax = sizeof (fenvbase) / sizeof (fenvbase[0]);
+  
   progname = argv[0];
   
   for (i = 1; i < argc; i++)
@@ -296,11 +318,26 @@ main (int argc, char **argv)
 	  continue;
 	}
 
+      if (strchr(opt, '='))
+	{
+	  assert (fenvidx < fenvmax - 1);
+	  fenvbase[fenvidx++] = opt;
+	  continue;
+	}
+      
       fprintf (stderr, "%s: unrecognized argument: %s\n",
 	       progname, opt);
       exit (1);
     }
 
+  if (fenvidx)
+    {
+      fenvbase[fenvidx] = NULL;
+      wsflags |= WRDSF_GETVAR | WRDSF_CLOSURE;
+      ws.ws_getvar = wsp_getvar;
+      ws.ws_closure = fenvbase;
+    }
+  
   if (wsflags & WRDSF_ENV_KV)
     ws.ws_env = (const char **) make_env_kv ();
   else
