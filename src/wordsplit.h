@@ -39,6 +39,8 @@ struct wordsplit
   char *(*ws_getvar) (const char *, size_t, void *);
   void *ws_closure;
 
+  char *(*ws_command) (const char *, size_t, struct wordsplit const *);
+	
   const char *ws_input;
   size_t ws_len;
   size_t ws_endp;

@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#include <errno.h>
 #include "wordsplit.h"
 
 extern char **environ;
@@ -179,6 +180,66 @@ wsp_getvar (const char *vptr, size_t vlen, void *data)
 	}
     }
   return NULL;
+}
+
+static char *
+wsp_runcmd (const char *str, size_t len, struct wordsplit const *parent)
+{
+  FILE *fp;
+  char *cmd;
+  int c, lastc;
+  char *buffer = NULL;
+  size_t bufsize = 0;
+  size_t buflen = 0;
+  
+  cmd = malloc (len + 1);
+  if (!cmd)
+    {
+      parent->ws_error ("memory exhausted");
+      abort ();
+    }
+  memcpy (cmd, str, len);
+  cmd[len] = 0;
+
+  fp = popen(cmd, "r");
+  if (!fp)
+    {
+      parent->ws_error ("can't run %s: %s", cmd, strerror (errno));
+      return NULL;
+    }
+
+  while ((c = fgetc (fp)) != EOF)
+    {
+      lastc = c;
+      if (c == '\n')
+	c = ' ';
+      if (buflen == bufsize)
+	{
+	  if (bufsize == 0)
+	    bufsize = 80;
+	  else
+	    bufsize *= 2;
+	  buffer = realloc (buffer, bufsize);
+	  if (!buffer)
+	    {
+	      parent->ws_error ("can't run %s: %s", cmd, strerror (errno));
+	      return NULL;
+	    }
+	}
+      buffer[buflen++] = c;
+    }
+
+  if (buffer)
+    {
+      if (lastc == '\n')
+	--buflen;
+      buffer[buflen] = 0;
+    }
+  
+  close (fp);
+  free (cmd);
+
+  return buffer;
 }
 
 int
@@ -343,6 +404,9 @@ main (int argc, char **argv)
   else
     ws.ws_env = (const char **) environ;
 
+  if (!(wsflags & WRDSF_NOCMD))
+    ws.ws_command = wsp_runcmd;
+  
   if (wsflags & WRDSF_INCREMENTAL)
     trimnl_option = 1;
   
