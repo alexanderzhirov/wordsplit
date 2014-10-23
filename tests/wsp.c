@@ -22,6 +22,7 @@
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
+#include "grecs.h"
 #include "wordsplit.h"
 
 extern char **environ;
@@ -163,8 +164,8 @@ make_env_kv ()
   return newenv;
 }
 
-static char *
-wsp_getvar (const char *vptr, size_t vlen, void *data)
+static int
+wsp_getvar (char **ret, const char *vptr, size_t vlen, void *data)
 {
   char **base = data;
   int i;
@@ -175,15 +176,17 @@ wsp_getvar (const char *vptr, size_t vlen, void *data)
       if (l == vlen && memcmp (base[i], vptr, vlen) == 0)
 	{
 	  char *p = strdup (base[i] + vlen + 1);
-	  assert (p != NULL);
-	  return p;
+	  if (p == NULL)
+	    return WRDSE_NOSPACE;
+	  *ret = p;
+	  return WRDSE_OK;
 	}
     }
-  return NULL;
+  return WRDSE_UNDEF;
 }
 
-static char *
-wsp_runcmd (const char *str, size_t len, struct wordsplit const *parent)
+static int
+wsp_runcmd (char **ret, const char *str, size_t len, char **argv, void *closure)
 {
   FILE *fp;
   char *cmd;
@@ -194,18 +197,20 @@ wsp_runcmd (const char *str, size_t len, struct wordsplit const *parent)
   
   cmd = malloc (len + 1);
   if (!cmd)
-    {
-      parent->ws_error ("memory exhausted");
-      abort ();
-    }
+    return WRDSE_NOSPACE;
   memcpy (cmd, str, len);
   cmd[len] = 0;
 
   fp = popen(cmd, "r");
   if (!fp)
     {
-      parent->ws_error ("can't run %s: %s", cmd, strerror (errno));
-      return NULL;
+      size_t size = 0;
+      ret = NULL;
+      if (grecs_asprintf (ret, &size, "can't run %s: %s",
+			  cmd, strerror (errno)))
+	return WRDSE_NOSPACE;
+      else
+	return WRDSE_USERERR;
     }
 
   while ((c = fgetc (fp)) != EOF)
@@ -215,16 +220,20 @@ wsp_runcmd (const char *str, size_t len, struct wordsplit const *parent)
 	c = ' ';
       if (buflen == bufsize)
 	{
+	  char *p;
+	  
 	  if (bufsize == 0)
 	    bufsize = 80;
 	  else
 	    bufsize *= 2;
-	  buffer = realloc (buffer, bufsize);
-	  if (!buffer)
+	  p = realloc (buffer, bufsize);
+	  if (!p)
 	    {
-	      parent->ws_error ("can't run %s: %s", cmd, strerror (errno));
-	      return NULL;
+	      free (buffer);
+	      free (cmd);
+	      return WRDSE_NOSPACE;
 	    }
+	  buffer = p;
 	}
       buffer[buflen++] = c;
     }
@@ -236,10 +245,11 @@ wsp_runcmd (const char *str, size_t len, struct wordsplit const *parent)
       buffer[buflen] = 0;
     }
   
-  close (fp);
+  pclose (fp);
   free (cmd);
 
-  return buffer;
+  *ret = buffer;
+  return WRDSE_OK;
 }
 
 int
@@ -379,7 +389,7 @@ main (int argc, char **argv)
 	  continue;
 	}
 
-      if (strchr(opt, '='))
+      if (strchr (opt, '='))
 	{
 	  assert (fenvidx < fenvmax - 1);
 	  fenvbase[fenvidx++] = opt;

@@ -36,19 +36,20 @@ struct wordsplit
                    __attribute__ ((__format__ (__printf__, 1, 2)));
 
   const char **ws_env;
-  char *(*ws_getvar) (const char *, size_t, void *);
+  int (*ws_getvar) (char **, const char *, size_t, void *);
   void *ws_closure;
 
-  char *(*ws_command) (const char *, size_t, struct wordsplit const *);
+  int (*ws_command) (char **, const char *, size_t, char **, void *);
 	
   const char *ws_input;
   size_t ws_len;
   size_t ws_endp;
   int ws_errno;
+  char *ws_usererr;
   struct wordsplit_node *ws_head, *ws_tail;
 };
 
-/* Wordsplit flags.  Only 2 bits of a 32-bit word remain unused.
+/* Wordsplit flags.  Only 1 bit of a 32-bit word remains unused.
    It is getting crowded... */
 /* Append the words found to the array resulting from a previous
    call. */
@@ -125,10 +126,14 @@ struct wordsplit
 /* Incremental mode */
 #define WRDSF_INCREMENTAL       0x20000000
 
+/* ws_command needs argv parameter */
+#define WRDSF_ARGV              0x40000000
+
 #define WRDSF_DEFFLAGS	       \
   (WRDSF_NOVAR | WRDSF_NOCMD | \
    WRDSF_QUOTE | WRDSF_SQUEEZE_DELIMS | WRDSF_CESCAPES)
 
+#define WRDSE_OK         0
 #define WRDSE_EOF        0
 #define WRDSE_QUOTE      1
 #define WRDSE_NOSPACE    2
@@ -137,6 +142,7 @@ struct wordsplit
 #define WRDSE_CBRACE     5
 #define WRDSE_UNDEF      6
 #define WRDSE_NOINPUT    7
+#define WRDSE_USERERR    8
 
 int wordsplit (const char *s, struct wordsplit *p, int flags);
 int wordsplit_len (const char *s, size_t len,
@@ -156,6 +162,8 @@ void wordsplit_c_quote_copy (char *dst, const char *src, int quote_hex);
 
 void wordsplit_perror (struct wordsplit *ws);
 const char *wordsplit_strerror (struct wordsplit *ws);
+
+void wordsplit_clearerr (struct wordsplit *ws);
 
 
 #endif
