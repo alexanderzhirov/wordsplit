@@ -75,6 +75,15 @@ _wsplt_error (const char *fmt, ...)
 static void wordsplit_free_nodes (struct wordsplit *);
 
 static int
+_wsplt_seterr (struct wordsplit *wsp, int ec)
+{
+  wsp->ws_errno = ec;
+  if (wsp->ws_flags & WRDSF_SHOWERR)
+    wordsplit_perror (wsp);
+  return ec;
+}
+  
+static int
 _wsplt_nomem (struct wordsplit *wsp)
 {
   errno = ENOMEM;
@@ -123,10 +132,8 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
   if (!(wsp->ws_flags & WRDSF_NOVAR)
       && !(wsp->ws_flags & (WRDSF_ENV | WRDSF_GETVAR)))
     {
+      _wsplt_seterr (wsp, WRDSE_USAGE);
       errno = EINVAL;
-      wsp->ws_errno = WRDSE_USAGE;
-      if (wsp->ws_flags & WRDSF_SHOWERR)
-	wordsplit_perror (wsp);
       return wsp->ws_errno;
     }
 
@@ -134,10 +141,8 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
     {
       if (!wsp->ws_command)
 	{
+	  _wsplt_seterr (wsp, WRDSE_USAGE);
 	  errno = EINVAL;
-	  wsp->ws_errno = WRDSE_USAGE;
-	  if (wsp->ws_flags & WRDSF_SHOWERR)
-	    wordsplit_perror (wsp);
 	  return wsp->ws_errno;
 	}
     }
@@ -464,6 +469,7 @@ coalesce_segment (struct wordsplit *wsp, struct wordsplit_node *node)
       cur += slen;
       if (p != node)
 	{
+	  node->flags |= p->flags & _WSNF_QUOTE;
 	  wsnode_remove (wsp, p);
 	  stop = p == end;
 	  wsnode_free (p);
@@ -741,10 +747,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 
 	  defstr = str + i + 1;
 	  if (find_closing_paren (str, i + 1, len, &j, "{}"))
-	    {
-	      wsp->ws_errno = WRDSE_CBRACE;
-	      return 1;
-	    }
+	    return _wsplt_seterr (wsp, WRDSE_CBRACE);
 	  *pend = str + j;
 	}
       else if (str[i] == '}')
@@ -752,10 +755,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	  *pend = str + i;
 	}
       else
-	{
-	  wsp->ws_errno = WRDSE_CBRACE;
-	  return 1;
-	}
+	return _wsplt_seterr (wsp, WRDSE_CBRACE);
     }
   else
     {
@@ -805,9 +805,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	  wsp->ws_usererr = value;
 	  /* fall through */
 	default:
-	  wsp->ws_errno = rc;
- 	  if (wsp->ws_flags & WRDSF_SHOWERR)
-	    wordsplit_perror (wsp);
+	  _wsplt_seterr (wsp, rc);
 	  return 1;
 	}
     }
@@ -841,9 +839,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	}
       else if (wsp->ws_flags & WRDSF_UNDEF)
 	{
-	  wsp->ws_errno = WRDSE_UNDEF;
- 	  if (wsp->ws_flags & WRDSF_SHOWERR)
-	    wordsplit_perror (wsp);
+	  _wsplt_seterr (wsp, WRDSE_UNDEF);
 	  return 1;
 	}
       else
@@ -1067,7 +1063,7 @@ expcmd (struct wordsplit *wsp, const char *str, size_t len,
 
   if (find_closing_paren (str, 0, len, &j, "()"))
     {
-      wsp->ws_errno = WRDSE_CBRACE;
+      _wsplt_seterr (wsp, WRDSE_CBRACE);
       return 1;
     }
 
@@ -1091,9 +1087,7 @@ expcmd (struct wordsplit *wsp, const char *str, size_t len,
     {
       if (rc == WRDSE_USERERR)
 	wsp->ws_usererr = value;
-      wsp->ws_errno = rc;
-      if (wsp->ws_flags & WRDSF_SHOWERR)
-	wordsplit_perror (wsp);
+      _wsplt_seterr (wsp, rc);
       return 1;
     }
 
@@ -1298,9 +1292,7 @@ scan_qstring (struct wordsplit *wsp, size_t start, size_t * end)
   else
     {
       wsp->ws_endp = start;
-      wsp->ws_errno = WRDSE_QUOTE;
-      if (wsp->ws_flags & WRDSF_SHOWERR)
-	wordsplit_perror (wsp);
+      _wsplt_seterr (wsp, WRDSE_QUOTE);
       return _WRDS_ERR;
     }
   return 0;
@@ -1672,6 +1664,15 @@ wordsplit_process_list (struct wordsplit *wsp, size_t start)
 
   if (!(wsp->ws_flags & WRDSF_NOCMD))
     {
+      if (wsnode_coalesce (wsp))
+	return wsp->ws_errno;
+      
+      if (wsp->ws_flags & WRDSF_SHOWDBG)
+	{
+	  wsp->ws_debug ("Coalesced list:");
+	  wordsplit_dump_nodes (wsp);
+	}
+      
       if (wordsplit_cmdexp (wsp))
 	{
 	  wordsplit_free_nodes (wsp);
@@ -1723,12 +1724,7 @@ wordsplit_len (const char *command, size_t length, struct wordsplit *wsp,
 
       start = skip_delim (wsp);
       if (wsp->ws_endp == wsp->ws_len)
-	{
-	  wsp->ws_errno = WRDSE_NOINPUT;
-	  if (wsp->ws_flags & WRDSF_SHOWERR)
-	    wordsplit_perror (wsp);
-	  return wsp->ws_errno;
-	}
+	return _wsplt_seterr (wsp, WRDSE_NOINPUT);
 
       cmdptr = wsp->ws_input + wsp->ws_endp;
       cmdlen = wsp->ws_len - wsp->ws_endp;
