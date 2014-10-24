@@ -56,6 +56,14 @@ struct kwd bool_keytab[] = {
   { "default", WRDSF_DEFFLAGS },
   { "env_kv", WRDSF_ENV_KV },
   { "incremental", WRDSF_INCREMENTAL },
+  { "pathexpand", WRDSF_PATHEXPAND },
+  { NULL, 0 }
+};
+
+struct kwd opt_keytab[] = {
+  { "nullglob", WRDSO_NULLGLOB },
+  { "failglob", WRDSO_FAILGLOB },
+  { "dotglob",  WRDSO_DOTGLOB },
   { NULL, 0 }
 };
 
@@ -93,8 +101,13 @@ help ()
   putchar ('\n');
   for (i = 0; string_keytab[i].name; i++)
     {
-      printf (" -%s\n", bool_keytab[i].name);
-      printf (" %s ARG\n", bool_keytab[i].name);
+      printf (" -%s\n", string_keytab[i].name);
+      printf (" %s ARG\n", string_keytab[i].name);
+    }
+  putchar ('\n');
+  for (i = 0; opt_keytab[i].name; i++)
+    {
+      printf (" [-]%s\n", opt_keytab[i].name);
     }
   putchar ('\n');
   printf (" -dooffs\n");
@@ -269,7 +282,8 @@ main (int argc, char **argv)
   size_t fenvmax = sizeof (fenvbase) / sizeof (fenvbase[0]);
   
   progname = argv[0];
-  
+
+  ws.ws_options = 0;
   for (i = 1; i < argc; i++)
     {
       char *opt = argv[i];
@@ -389,6 +403,15 @@ main (int argc, char **argv)
 	  continue;
 	}
 
+      if (kwxlat (opt_keytab, opt, &flag) == 0)
+	{
+	  if (negate)
+	    ws.ws_options &= ~flag;
+	  else
+	    ws.ws_options |= flag;
+	  continue;
+	}
+      
       if (strchr (opt, '='))
 	{
 	  assert (fenvidx < fenvmax - 1);
