@@ -452,6 +452,47 @@ TESTWSP([default value],[wsp-var wsp-var14 wsp40],[],
 0: bar
 ])
 
+TESTWSP([default value (defined)],[wsp-var wsp-var13 wsp39],[],
+[${FOO:-bar}],
+[NF: 1
+0: qux
+],
+[],
+[FOO=qux])
+
+# FIXME: breaks wspN numbering
+TESTWSP([default value (:- null)],[wsp-var],[],
+[${FOO:-bar}],
+[NF: 1
+0: bar
+],
+[],
+[FOO=])
+
+TESTWSP([default value (- null)],[wsp-var],[],
+[${FOO-bar}],
+[NF: 0
+],
+[],
+[FOO=])
+
+TESTWSP([default value (- null, unset)],[wsp-var],[],
+[${FOO-bar}],
+[NF: 1
+0: bar
+])
+
+TESTWSP([assign default values],[wsp-var],[],
+[${FOO=bar}
+$FOO],
+[NF: 1
+0: bar
+NF: 1
+0: bar
+])
+
+# FIXME ends here
+
 TESTWSP([default error message (var defined)],[wsp-var wsp-var15 wsp41],[],
 [a ${FOO:?} test],
 [NF: 3

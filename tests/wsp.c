@@ -95,6 +95,8 @@ help ()
   printf ("options are:\n");
   printf (" [-]trimnl\n");
   printf (" [-]plaintext\n");
+  printf (" -env\n");
+  printf (" env sys|none|null\n");
   putchar ('\n');
   for (i = 0; bool_keytab[i].name; i++)
     printf (" [-]%s\n", bool_keytab[i].name);
@@ -265,6 +267,20 @@ wsp_runcmd (char **ret, const char *str, size_t len, char **argv, void *closure)
   return WRDSE_OK;
 }
 
+enum env_type
+  {
+    env_none,
+    env_null,
+    env_sys
+  };
+
+struct kwd env_keytab[] = {
+  { "none",   env_none },
+  { "null",   env_null },
+  { "sys",    env_sys },
+  { NULL }
+};
+
 int
 main (int argc, char **argv)
 {
@@ -274,12 +290,13 @@ main (int argc, char **argv)
   int plaintext_option = 0;
   int wsflags = (WRDSF_DEFFLAGS & ~WRDSF_NOVAR) |
                  WRDSF_ENOMEMABRT |
-                 WRDSF_ENV | WRDSF_SHOWERR;
-  struct wordsplit ws;
+                 WRDSF_SHOWERR;
+  wordsplit_t ws;
   int next_call = 0;
   char *fenvbase[128];
   size_t fenvidx = 0;
   size_t fenvmax = sizeof (fenvbase) / sizeof (fenvbase[0]);
+  int use_env = env_sys;
   
   progname = argv[0];
 
@@ -321,7 +338,31 @@ main (int argc, char **argv)
 	  plaintext_option = !negate;
 	  continue;
 	}
-    
+
+      if (strcmp (opt, "env") == 0)
+	{
+	  if (negate)
+	    use_env = env_none;
+	  else
+	    {
+	      i++;
+	      if (i == argc)
+		{
+		  fprintf (stderr, "%s: missing argument for env\n",
+			   progname);
+		  exit (1);
+		}
+
+	      if (kwxlat (env_keytab, argv[i], &use_env))
+		{
+		  fprintf (stderr, "%s: invalid argument for env\n",
+			   progname);
+		  exit (1);
+		}
+	    }
+	  continue;
+	}
+      
       if (kwxlat (bool_keytab, opt, &flag) == 0)
 	{
 	  if (negate)
@@ -405,6 +446,7 @@ main (int argc, char **argv)
 
       if (kwxlat (opt_keytab, opt, &flag) == 0)
 	{
+	  wsflags |= WRDSF_OPTIONS;
 	  if (negate)
 	    ws.ws_options &= ~flag;
 	  else
@@ -431,12 +473,26 @@ main (int argc, char **argv)
       ws.ws_getvar = wsp_getvar;
       ws.ws_closure = fenvbase;
     }
-  
-  if (wsflags & WRDSF_ENV_KV)
-    ws.ws_env = (const char **) make_env_kv ();
-  else
-    ws.ws_env = (const char **) environ;
 
+  switch (use_env)
+    {
+    case env_null:
+      wsflags |= WRDSF_ENV;
+      ws.ws_env = NULL;
+      break;
+
+    case env_none:
+      break;
+
+    case env_sys:
+      wsflags |= WRDSF_ENV;
+      if (wsflags & WRDSF_ENV_KV)
+	ws.ws_env = (const char **) make_env_kv ();
+      else
+	ws.ws_env = (const char **) environ;
+      break;
+    }
+  
   if (!(wsflags & WRDSF_NOCMD))
     ws.ws_command = wsp_runcmd;
   
@@ -488,8 +544,8 @@ main (int argc, char **argv)
 	    ws.ws_wordv[i] = argv[offarg + i];
 	  offarg = 0;
 	}
-      
-      wsflags |= WRDSF_REUSE;
+
+      wsflags |= WRDSF_REUSE | (ws.ws_flags & WRDSF_ENV);
       printf ("NF: %lu", (unsigned long) ws.ws_wordc);
       if (wsflags & WRDSF_DOOFFS)
 	printf (" (%lu)", (unsigned long) ws.ws_offs);

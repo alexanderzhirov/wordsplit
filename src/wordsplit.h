@@ -19,6 +19,8 @@
 
 #include <stddef.h>
 
+typedef struct wordsplit wordsplit_t;
+
 /* Structure used to direct the splitting.  Members marked with [Input]
    can be defined before calling wordsplit(), those marked with [Output]
    provide return values when the function returns.  If neither mark is
@@ -43,7 +45,7 @@ struct wordsplit
   const char *ws_comment;   /* [Input] (WRDSF_COMMENT) Comment characters. */
   const char *ws_escape;    /* [Input] (WRDSF_ESCAPE) Characters to be escaped
 			       with backslash. */
-  void (*ws_alloc_die) (struct wordsplit *wsp);
+  void (*ws_alloc_die) (wordsplit_t *wsp);
                             /* [Input] (WRDSF_ALLOC_DIE) Function called when
 			       out of memory.  Must not return. */
   void (*ws_error) (const char *, ...)
@@ -56,6 +58,11 @@ struct wordsplit
 			       output. */
   const char **ws_env;      /* [Input] (WRDSF_ENV, !WRDSF_NOVAR) Array of
 			       environment variables. */
+
+  char **ws_envbuf;
+  size_t ws_envidx;
+  size_t ws_envsiz;
+  
   int (*ws_getvar) (char **ret, const char *var, size_t len, void *clos);
                             /* [Input] (WRDSF_GETVAR, !WRDSF_NOVAR) Looks up
 			       the name VAR (LEN bytes long) in the table of
@@ -86,13 +93,16 @@ struct wordsplit
   size_t ws_endp;           /* Points past the last processed byte in
 			       ws_input. */
   int ws_errno;             /* [Output] Error code, if an error occurred. */
-  char *ws_usererr;         /* [Input/Output] Points to textual description of
+  char *ws_usererr;         /* Points to textual description of
 			       the error, if ws_errno is WRDSE_USERERR.  Must
 			       be allocated with malloc(3). */
   struct wordsplit_node *ws_head, *ws_tail;
                             /* Doubly-linked list of parsed out nodes. */
   int ws_lvl;               /* Invocation nesting level. */
 };
+
+/* Initial size for ws_env, if allocated automatically */
+#define WORDSPLIT_ENV_INIT 16
 
 /* Wordsplit flags. */
 /* Append the words found to the array resulting from a previous
@@ -164,10 +174,10 @@ struct wordsplit
 #define WRDSF_ESCAPE            0x10000000
 /* Incremental mode */
 #define WRDSF_INCREMENTAL       0x20000000
-/* ws_command needs argv parameter */
-#define WRDSF_ARGV              0x40000000
 /* Perform pathname and tilde expansion */
-#define WRDSF_PATHEXPAND        0x80000000
+#define WRDSF_PATHEXPAND        0x40000000
+/* ws_options is initialized */
+#define WRDSF_OPTIONS           0x80000000
 
 #define WRDSF_DEFFLAGS	       \
   (WRDSF_NOVAR | WRDSF_NOCMD | \
@@ -179,6 +189,8 @@ struct wordsplit
 #define WRDSO_FAILGLOB   0x02
 /* Allow a leading period to be matched by metacharacters. */
 #define WRDSO_DOTGLOB    0x04
+/* ws_command needs argv parameter */
+#define WRDSO_ARGV       0x08
 
 #define WRDSE_OK         0
 #define WRDSE_EOF        WRDSE_OK
@@ -192,11 +204,12 @@ struct wordsplit
 #define WRDSE_GLOBERR    8
 #define WRDSE_USERERR    9
 
-int wordsplit (const char *s, struct wordsplit *p, int flags);
+int wordsplit (const char *s, wordsplit_t *p, int flags);
 int wordsplit_len (const char *s, size_t len,
-		     struct wordsplit *p, int flags);
-void wordsplit_free (struct wordsplit *p);
-void wordsplit_free_words (struct wordsplit *ws);
+		     wordsplit_t *p, int flags);
+void wordsplit_free (wordsplit_t *p);
+void wordsplit_free_words (wordsplit_t *ws);
+void wordsplit_free_envbuf (struct wordsplit *ws);
 
 int wordsplit_c_unquote_char (int c);
 int wordsplit_c_quote_char (int c);
@@ -208,9 +221,9 @@ void wordsplit_sh_unquote_copy (char *dst, const char *src, size_t n);
 void wordsplit_c_unquote_copy (char *dst, const char *src, size_t n);
 void wordsplit_c_quote_copy (char *dst, const char *src, int quote_hex);
 
-void wordsplit_perror (struct wordsplit *ws);
-const char *wordsplit_strerror (struct wordsplit *ws);
+void wordsplit_perror (wordsplit_t *ws);
+const char *wordsplit_strerror (wordsplit_t *ws);
 
-void wordsplit_clearerr (struct wordsplit *ws);
+void wordsplit_clearerr (wordsplit_t *ws);
 
 #endif
