@@ -106,6 +106,8 @@ help ()
       printf (" -%s\n", string_keytab[i].name);
       printf (" %s ARG\n", string_keytab[i].name);
     }
+  printf (" escape-word ARG\n");
+  printf (" escape-quote ARG\n");
   putchar ('\n');
   for (i = 0; opt_keytab[i].name; i++)
     {
@@ -281,6 +283,41 @@ struct kwd env_keytab[] = {
   { NULL }
 };
 
+static void
+set_escape_string (wordsplit_t *ws, int *wsflags, int q, const char *str)
+{
+  if (*str == ':')
+    {
+      while (*++str != ':')
+	{
+	  int f;
+	  switch (*str)
+	    {
+	    case '+':
+	      f = WRDSO_BSKEEP;
+	      break;
+
+	    case '0':
+	      f = WRDSO_OESC;
+	      break;
+
+	    case 'x':
+	      f = WRDSO_XESC;
+	      break;
+
+	    default:
+	      fprintf (stderr, "%s: invalid escape flag near %s\n",
+		       progname, str);
+	      abort ();
+	    }
+	  WRDSO_ESC_SET (ws, q, f);
+	}
+      *wsflags |= WRDSF_OPTIONS;
+      ++str;
+    }
+  ws->ws_escape[q] = str;
+}
+
 int
 main (int argc, char **argv)
 {
@@ -397,12 +434,34 @@ main (int argc, char **argv)
 		  break;
 
 		case WRDSF_ESCAPE:
-		  ws.ws_escape = argv[i];
+		  set_escape_string (&ws, &wsflags, 0, argv[i]);
+		  set_escape_string (&ws, &wsflags, 1, argv[i]);
 		  break;
 		}
 	      
 	      wsflags |= flag;
 	    }
+	  continue;
+	}
+
+      if (strcmp (opt, "escape-word") == 0
+	  || strcmp (opt, "escape-quote") == 0)
+	{
+	  int q = opt[7] == 'q';
+	  
+	  i++;
+	  if (i == argc)
+	    {
+	      fprintf (stderr, "%s: missing argument for %s\n",
+		       progname, opt);
+	      exit (1);
+	    }
+	  if (!(wsflags & WRDSF_ESCAPE))
+	    {
+	      wsflags |= WRDSF_ESCAPE;
+	      ws.ws_escape[!q] = NULL;
+	    }
+	  set_escape_string (&ws, &wsflags, q, argv[i]);
 	  continue;
 	}
 
