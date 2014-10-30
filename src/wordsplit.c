@@ -2267,6 +2267,18 @@ wordsplit_free (struct wordsplit *ws)
   wordsplit_free_envbuf (ws);
 }
 
+void
+wordsplit_getwords (struct wordsplit *ws, int *wordc, char ***wordv)
+{
+  char **p = realloc (ws->ws_wordv,
+		      (ws->ws_wordc + 1) * sizeof (ws->ws_wordv[0]));
+  *wordv = p ? p : ws->ws_wordv;
+  *wordc = ws->ws_wordc;
+  ws->ws_wordv = NULL;
+  ws->ws_wordc = 0;
+  ws->ws_wordn = 0;
+}
+
 const char *_wordsplit_errstr[] = {
   N_("no error"),
   N_("missing closing quote"),
