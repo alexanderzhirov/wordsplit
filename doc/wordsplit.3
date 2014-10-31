@@ -14,7 +14,7 @@
 .\" You should have received a copy of the GNU General Public License
 .\" along with Grecs.  If not, see <http://www.gnu.org/licenses/>.
 .\"
-.TH WORDSPLIT 3 "October 30, 2014" "GRECS" "Grecs User Reference"
+.TH WORDSPLIT 3 "October 31, 2014" "GRECS" "Grecs User Reference"
 .SH NAME
 wordsplit \- split string into words 
 .SH SYNOPSIS
@@ -47,8 +47,8 @@ using a set of rules governed by \fIflags\fR.  Depending on
 tilde expansion, variable expansion, quote removal, command
 substitution, and path expansion.  On success, the function returns 0
 and stores the words found in the member \fBws_wordv\fR and the number
-of words in the member \fBws_wordc\fR.  On error, -1 is returned and
-error code is stored in \fBws_errno\fR.
+of words in the member \fBws_wordc\fR.  On error, a non-zero error
+code is returned.
 .PP
 The function \fBwordsplit_len\fR acts similarly, except that it
 accesses only first \fBlen\fR bytes of the string \fIs\fR, which is
@@ -940,7 +940,7 @@ static int runcmd(char **ret, const char *str, size_t len,
 
 extern char **environ;
 
-/* Parse \fIs\fR much as shell does.  Return the array of words on
+/* Parse \fIs\fR much as shell does.  Return array of words on
    succes, and NULL on error.
  */
 char **shell_parse(char *s)
@@ -953,7 +953,7 @@ char **shell_parse(char *s)
     /* Initialize \fIws\fR */
     ws.ws_env = (const char **) environ;
     ws.ws_command = runcmd;
-    /* Call \fBwordsplit\fR.  Let it report the errors. */
+    /* Call \fBwordsplit\fR.  Let it report errors, if any. */
     rc = wordsplit(s, &ws,
                    WRDSF_QUOTE | WRDSF_SQUEEZE_DELIMS | WRDSF_PATHEXPAND
                    | WRDSF_SHOWERR);
