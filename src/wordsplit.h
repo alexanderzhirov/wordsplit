@@ -209,6 +209,10 @@ struct wordsplit
 #define WRDSO_OESC            WRDSO_OESC_WORD       
 #define WRDSO_XESC            WRDSO_XESC_WORD       
 
+/* Indices into ws_escape */
+#define WRDSX_WORD  0
+#define WRDSX_QUOTE 1
+
 /* Set escape option F in WS for words (Q==0) or quoted strings (Q==1) */
 #define WRDSO_ESC_SET(ws,q,f) ((ws)->ws_options |= ((f) << 4*(q)))
 /* Test WS for escape option F for words (Q==0) or quoted strings (Q==1) */

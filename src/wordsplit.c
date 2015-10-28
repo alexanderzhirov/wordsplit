@@ -239,24 +239,24 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
 
   if (wsp->ws_flags & WRDSF_ESCAPE)
     {
-      if (!wsp->ws_escape[0])
-	wsp->ws_escape[0] = "";
-      if (!wsp->ws_escape[1])
-	wsp->ws_escape[1] = "";
+      if (!wsp->ws_escape[WRDSX_WORD])
+	wsp->ws_escape[WRDSX_WORD] = "";
+      if (!wsp->ws_escape[WRDSX_QUOTE])
+	wsp->ws_escape[WRDSX_QUOTE] = "";
     }
   else
     {
       if (wsp->ws_flags & WRDSF_CESCAPES)
 	{
-	  wsp->ws_escape[0] = wordsplit_c_escape_tab;
-	  wsp->ws_escape[1] = wordsplit_c_escape_tab;
+	  wsp->ws_escape[WRDSX_WORD] = wordsplit_c_escape_tab;
+	  wsp->ws_escape[WRDSX_QUOTE] = wordsplit_c_escape_tab;
 	  wsp->ws_options |= WRDSO_OESC_QUOTE | WRDSO_OESC_WORD       
 	                     | WRDSO_XESC_QUOTE | WRDSO_XESC_WORD;
 	}
       else
 	{
-	  wsp->ws_escape[0] = "";
-	  wsp->ws_escape[1] = "\\\\\"\"";
+	  wsp->ws_escape[WRDSX_WORD] = "";
+	  wsp->ws_escape[WRDSX_QUOTE] = "\\\\\"\"";
 	  wsp->ws_options |= WRDSO_BSKEEP_QUOTE;
 	}
     }
