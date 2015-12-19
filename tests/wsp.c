@@ -161,7 +161,7 @@ make_env_kv ()
   for (i = 0; environ[i]; i++)
     ;
 
-  size = (i - 1) * 2 + 1;
+  size = i * 2 + 1;
   newenv = calloc (size, sizeof (newenv[0]));
   assert (newenv != NULL);
 
