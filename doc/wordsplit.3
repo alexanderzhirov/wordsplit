@@ -14,7 +14,7 @@
 .\" You should have received a copy of the GNU General Public License
 .\" along with Grecs.  If not, see <http://www.gnu.org/licenses/>.
 .\"
-.TH WORDSPLIT 3 "December 3, 2014" "GRECS" "Grecs User Reference"
+.TH WORDSPLIT 3 "February 20, 2018" "GRECS" "Grecs User Reference"
 .SH NAME
 wordsplit \- split string into words 
 .SH SYNOPSIS
@@ -181,7 +181,8 @@ elements in the array:
 .IR ws_env [ n ]
 containing the variable name, and
 .IR ws_env [ "n+1" ]
-containing its value.
+containing its value. If the latter is \fBNULL\fR, the corresponding
+variable is undefined.
 .PP
 More sophisticated variable tables can be implemented using 
 callback function.  The \fIws_getvar\fR member should be set to point

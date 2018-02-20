@@ -81,8 +81,8 @@ struct wordsplit
                      void *clos);
 	                    /* [Input] (!WRDSF_NOCMD) Returns in the memory
 			       location pointed to by RET the expansion of
-			       the command CMD (LEN bytes nong).  If WRDSF_ARGV
-			       flag is set, ARGV contains CMD split out to
+			       the command CMD (LEN bytes long).  If WRDSO_ARGV
+			       option is set, ARGV contains CMD split out to
 			       words.  Otherwise ARGV is NULL.
 
 			       See ws_getvar for a discussion of possible

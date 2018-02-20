@@ -1034,9 +1034,14 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
       rc = wordsplit_find_env (wsp, str, i, &vptr);
       if (rc == WRDSE_OK)
 	{
-	  value = strdup (vptr);
-	  if (!value)
-	    rc = WRDSE_NOSPACE;
+	  if (vptr)
+	    {
+	      value = strdup (vptr);
+	      if (!value)
+		rc = WRDSE_NOSPACE;
+	    }
+	  else
+	    rc = WRDSE_UNDEF;
 	}
       else if (wsp->ws_flags & WRDSF_GETVAR)
 	rc = wsp->ws_getvar (&value, str, i, wsp->ws_closure);
