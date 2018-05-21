@@ -39,7 +39,7 @@ struct wordsplit
 			       elements in ws_wordv to fill with NULLs. */
   size_t ws_wordn;          /* Number of elements ws_wordv can accomodate. */ 
   int ws_flags;             /* [Input] Flags passed to wordsplit. */
-  int ws_options;           /* [Input] (WRDSF_PATHEXPAND)
+  int ws_options;           /* [Input] (WRDSF_OPTIONS)
 			       Additional options. */
   const char *ws_delim;     /* [Input] (WRDSF_DELIM) Word delimiters. */
   const char *ws_comment;   /* [Input] (WRDSF_COMMENT) Comment characters. */
