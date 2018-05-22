@@ -520,6 +520,30 @@ main (int argc, char **argv)
 	    ws.ws_options |= flag;
 	  continue;
 	}
+
+      if (strcmp (opt, "maxwords") == 0)
+	{
+	  char *p;
+	  wsflags |= WRDSF_OPTIONS;
+	  ws.ws_options |= WRDSO_MAXWORDS;
+
+	  i++;
+	      
+	  if (i == argc)
+	    {
+	      fprintf (stderr, "%s: missing arguments for %s\n",
+		       progname, opt);
+	      exit (1);
+	    }
+	  ws.ws_maxwords = strtoul (argv[i], &p, 10);
+	  if (*p)
+	    {
+	      fprintf (stderr, "%s: invalid number: %s\n",
+		       progname, argv[i]);
+	      exit (1);
+	    }
+	  continue;
+	}
       
       if (strchr (opt, '='))
 	{
@@ -640,6 +664,7 @@ main (int argc, char **argv)
 	  print_qword (ws.ws_wordv[i], plaintext_option);
 	  putchar ('\n');
 	}
+      printf ("TOTAL: %lu\n", (unsigned long) ws.ws_wordi);
     }
   return 0;
 }

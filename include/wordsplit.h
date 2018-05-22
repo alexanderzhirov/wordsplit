@@ -1,5 +1,5 @@
 /* wordsplit - a word splitter
-   Copyright (C) 2009-2016 Sergey Poznyakoff
+   Copyright (C) 2009-2018 Sergey Poznyakoff
 
    This program is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -41,6 +41,11 @@ struct wordsplit
   int ws_flags;             /* [Input] Flags passed to wordsplit. */
   int ws_options;           /* [Input] (WRDSF_OPTIONS)
 			       Additional options. */
+  size_t ws_maxwords;       /* [Input] (WRDSO_MAXWORDS) Return at most that
+			       many words */
+  size_t ws_wordi;          /* [Output] (WRDSF_INCREMENTAL) Total number of
+			       words returned so far */
+
   const char *ws_delim;     /* [Input] (WRDSF_DELIM) Word delimiters. */
   const char *ws_comment;   /* [Input] (WRDSF_COMMENT) Comment characters. */
   const char *ws_escape[2]; /* [Input] (WRDSF_ESCAPE) Characters to be escaped
@@ -197,6 +202,9 @@ struct wordsplit
 #define WRDSO_OESC_WORD       0x00000020
 /* Handle hex escapes in words */
 #define WRDSO_XESC_WORD       0x00000040
+
+/* ws_maxwords field is initialized */
+#define WRDSO_MAXWORDS        0x00000080
 
 /* Keep backslash in unrecognized escape sequences in quoted strings */
 #define WRDSO_BSKEEP_QUOTE    0x00000100
