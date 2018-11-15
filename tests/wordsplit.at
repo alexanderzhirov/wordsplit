@@ -938,7 +938,7 @@ TOTAL: 3
 ])
 
 TESTWSP([append + dooffs + env],[],
-[dooffs 2 preface words V=2 -- extra arguments follow],
+[-env dooffs 2 preface words V=2 -- extra arguments follow],
 [some words and var=$V],
 [NF: 7 (2)
 (0): preface
