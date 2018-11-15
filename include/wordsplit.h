@@ -88,9 +88,8 @@ struct wordsplit
                      void *clos);
 	                    /* [Input] (!WRDSF_NOCMD) Returns in the memory
 			       location pointed to by RET the expansion of
-			       the command CMD (LEN bytes long).  If WRDSO_ARGV
-			       option is set, ARGV contains CMD split out to
-			       words.  Otherwise ARGV is NULL.
+			       the command CMD (LEN bytes long).  On input,
+			       ARGV contains CMD split out to words.
 
 			       See ws_getvar for a discussion of possible
 			       return values. */
@@ -196,9 +195,10 @@ struct wordsplit
 #define WRDSO_FAILGLOB        0x00000002
 /* Allow a leading period to be matched by metacharacters. */
 #define WRDSO_DOTGLOB         0x00000004
-/* ws_command needs argv parameter */
+#if 0 /* Unused value */
 #define WRDSO_ARGV            0x00000008
 /* Keep backslash in unrecognized escape sequences in words */
+#endif
 #define WRDSO_BSKEEP_WORD     0x00000010
 /* Handle octal escapes in words */
 #define WRDSO_OESC_WORD       0x00000020
