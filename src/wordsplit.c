@@ -2058,11 +2058,13 @@ scan_word (struct wordsplit *wsp, size_t start, int consume_all)
 
 	  if (command[i] == '$')
 	    {
-	      if (!(wsp->ws_flags & WRDSF_NOVAR)
+	      if ((!(wsp->ws_flags & WRDSF_NOVAR)
+		   || (wsp->ws_options & WRDSO_NOVARSPLIT))
 		  && command[i+1] == '{'
 		  && find_closing_paren (command, i + 2, len, &i, "{}") == 0)
 		continue;
-	      if (!(wsp->ws_flags & WRDSF_NOCMD)
+	      if ((!(wsp->ws_flags & WRDSF_NOCMD)
+		   || (wsp->ws_options & WRDSO_NOCMDSPLIT))
 		  && command[i+1] == '('
 		  && find_closing_paren (command, i + 2, len, &i, "()") == 0)
 		continue;

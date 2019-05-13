@@ -61,9 +61,14 @@ struct kwd bool_keytab[] = {
 };
 
 struct kwd opt_keytab[] = {
-  { "nullglob", WRDSO_NULLGLOB },
-  { "failglob", WRDSO_FAILGLOB },
-  { "dotglob",  WRDSO_DOTGLOB },
+  { "nullglob",     WRDSO_NULLGLOB },
+  { "failglob",     WRDSO_FAILGLOB },
+  { "dotglob",      WRDSO_DOTGLOB },
+  { "bskeep_words", WRDSO_BSKEEP_WORD },
+  { "bskeep_quote", WRDSO_BSKEEP_QUOTE },
+  { "bskeep",       WRDSO_BSKEEP_WORD|WRDSO_BSKEEP_QUOTE },
+  { "novarsplit",   WRDSO_NOVARSPLIT },
+  { "nocmdsplit",   WRDSO_NOCMDSPLIT },
   { NULL, 0 }
 };
 
