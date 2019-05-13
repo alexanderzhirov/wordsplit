@@ -262,7 +262,7 @@ TOTAL: 2
 [],
 [FOO=bar BAZ=qux])
 
-TESTWSP([nosplit with expansion],[wsp-var-nosplit],[nosplit],
+TESTWSP([nosplit with variable expansion],[wsp-var-nosplit],[nosplit],
 [a $FOO test],
 [NF: 1
 0: "a variable expansion test\n"
@@ -271,7 +271,7 @@ TOTAL: 1
 [],
 [FOO="variable expansion"])
 
-TESTWSP([nosplit without expansion],[],[nosplit novar],
+TESTWSP([nosplit without variable expansion],[],[nosplit novar],
 [a $FOO test],
 [NF: 1
 0: "a $FOO test\n"
@@ -279,6 +279,15 @@ TOTAL: 1
 ],
 [],
 [FOO="variable expansion"])
+
+TESTWSP([nosplit: empty expansion],[],[nosplit trimnl],
+[$FOO],
+[NF: 1
+0: ""
+TOTAL: 1
+],
+[],
+[FOO=""])
 
 TESTWSP([default value (defined)],[],[],
 [${FOO:-bar}],
