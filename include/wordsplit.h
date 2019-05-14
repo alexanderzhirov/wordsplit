@@ -120,6 +120,7 @@ struct wordsplit
 			       be allocated with malloc(3). */
   struct wordsplit_node *ws_head, *ws_tail;
 			    /* Doubly-linked list of parsed out nodes. */
+  char ws_sep[2];           /* Temporary storage used during splitting */
   int ws_lvl;               /* Invocation nesting level. */
 };
 

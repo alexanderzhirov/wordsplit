@@ -974,7 +974,9 @@ TOTAL: 1
 
 TESTWSP([$* and $@],[],['one two' three 'four five'],
 [$*
-$@],
+$@
+"$*"
+"$@"],
 [NF: 5
 0: one
 1: two
@@ -987,6 +989,36 @@ NF: 3
 1: three
 2: "four five"
 TOTAL: 3
+NF: 1
+0: "one two three four five"
+TOTAL: 1
+NF: 1
+0: "one two three four five"
+TOTAL: 1
+])
+
+TESTWSP([$* and $@ in nosplit mode],[],
+[-trimnl -nosplit 'one two' three 'four five'],
+[$*
+$@],
+[NF: 1
+0: "one two three four five"
+TOTAL: 1
+NF: 1
+0: "one two three four five"
+TOTAL: 1
+])
+
+TESTWSP([$* and $@ in nosplit mode with delimiter],[],
+[-trimnl -nosplit -delim : 'one two' three 'four five'],
+[$*
+$@],
+[NF: 1
+0: "one two:three:four five"
+TOTAL: 1
+NF: 1
+0: "one two:three:four five"
+TOTAL: 1
 ])
 
 m4_popdef([TESTWSP])
