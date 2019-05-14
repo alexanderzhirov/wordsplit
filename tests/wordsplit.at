@@ -972,6 +972,23 @@ NF: 1
 TOTAL: 1
 ])
 
+TESTWSP([$* and $@],[],['one two' three 'four five'],
+[$*
+$@],
+[NF: 5
+0: one
+1: two
+2: three
+3: four
+4: five
+TOTAL: 5
+NF: 3
+0: "one two"
+1: three
+2: "four five"
+TOTAL: 3
+])
+
 m4_popdef([TESTWSP])
 m4_popdef([wspnum])
 m4_popdef([wspid])
