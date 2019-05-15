@@ -238,7 +238,7 @@ TOTAL: 0
 TESTWSP([bail out on undefined variables],[],[-undef],
 [$FOO],
 [],
-[undefined variable
+[undefined variable: FOO
 ],
 [unset FOO;])
 
