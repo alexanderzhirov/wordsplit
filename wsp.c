@@ -23,6 +23,7 @@
 #include <assert.h>
 #include <errno.h>
 #include "wordsplit.h"
+#include "wordsplit-version.h"
 
 extern char **environ;
 
@@ -83,6 +84,12 @@ struct wsopt
 /* Index of the next argument in the argv */
 static int wsoptind = -1;
 
+void
+print_version (void)
+{
+  printf ("wsp (wordsplit %s)\n", WORDSPLIT_VERSION);
+}
+
 /* Parse next argument from the command line. Return EOF on end of arguments
    or when the "--" argument is seen. */
 static int
@@ -110,7 +117,15 @@ getwsopt (int argc, char **argv, struct wsopt *wso, struct wsclosure *wsc)
       wsoptind--;
       return EOF;
     }
+
+  if (strcmp (opt, "--version") == 0)
+    {
+      print_version ();
+      exit (0);
+    }
+
   opt++; /* skip past initial dash */
+  
   if (strncmp (opt, "no-", 3) == 0)
     {
       negate = 1;
