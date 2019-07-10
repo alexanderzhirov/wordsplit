@@ -1,9 +1,2 @@
 *~
 .emacs*
-package.m4
-wordsplit-version.h
-Makefile.am
-Makefile.in
-Makefile
-configure.ac
-configure

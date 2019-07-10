@@ -605,7 +605,6 @@ static int
 wsp_runcmd (char **ret, const char *str, size_t len, char **argv, void *closure)
 {
   int i;
-  size_t s = 0;
   char const msg[] = "unknown command: ";
   
   for (i = 0; ; i++)
