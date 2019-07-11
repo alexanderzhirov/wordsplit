@@ -22,8 +22,8 @@
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
-#include "wordsplit.h"
 #include "wordsplit-version.h"
+#include "wordsplit.h"
 
 extern char **environ;
 
