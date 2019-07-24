@@ -230,8 +230,8 @@ the suite.  It was therefore decided that it would be advisable to
 have wordsplit as a separate package which could be easily included in
 another project without incurring unnecessary overhead.
 
-Currently the work is underway on incorporating it into existing
-projects.
+By the end of July 2019, all mentioned packages switched to using
+wordsplit as a submodule.
 
 * References
 

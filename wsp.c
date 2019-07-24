@@ -41,7 +41,14 @@ enum env_type
   {
     env_none,                  /* No environment */
     env_null,                  /* Null environment */
-    env_sys                    /* Use system environment */
+    env_sys,                   /* Use system environment */
+    env_extra                  /* Use small built-in "extra" environment */
+  };
+
+enum
+  {
+    MAX_F_ENV = 16,
+    MAX_X_ENV = 16
   };
 
 struct wsclosure
@@ -54,9 +61,14 @@ struct wsclosure
 			     the argv array. The ws.ws_dooffs field gives
 			     the number of such variables. Forces the
 			     WRDSF_DOOFFS flag. */
-  char **fenvbase;        /* Environment for testing the ws_getenv function */
+  char *fenvbase[MAX_F_ENV+1];
+                          /* Environment for testing the ws_getenv function */
   int fenvidx;            /* Number of variables in fenvbase */
-  int fenvmax;            /* Size of fenbase (entries) */
+
+  char *xenvbase[MAX_X_ENV+1];
+                          /* Extra environment variables */
+  int xenvidx;            /* Number of variables in xenvbase */
+  
   int append_start;       /* First argument to append (index in argv) */
   int append_count;       /* Number of arguments to append */
 };
@@ -110,7 +122,7 @@ getwsopt (int argc, char **argv, struct wsopt *wso, struct wsclosure *wsc)
     {
       if (strchr (opt, '='))
 	{
-	  assert (wsc->fenvidx < wsc->fenvmax - 1);
+	  assert (wsc->fenvidx < MAX_F_ENV);
 	  wsc->fenvbase[wsc->fenvidx++] = opt;
 	  return 0;
 	}
@@ -118,6 +130,31 @@ getwsopt (int argc, char **argv, struct wsopt *wso, struct wsclosure *wsc)
       return EOF;
     }
 
+  if (strncmp (opt, "-D", 2) == 0)
+    {
+      char *asgn;
+      
+      if (opt[2])
+	asgn = opt + 2;
+      else if (wsoptind == argc)
+	{
+	  fprintf (stderr, "%s: missing arguments for -D\n",
+		   progname);
+	  exit (1);
+	}
+      else
+	asgn = argv[wsoptind++];
+
+      if (strchr (asgn, '='))
+	{
+	  assert (wsc->xenvidx < MAX_F_ENV);
+	  wsc->xenvbase[wsc->xenvidx++] = asgn;
+	  return 0;
+	}
+      wsoptind--;
+      return EOF;
+    }	  
+  
   if (strcmp (opt, "--version") == 0)
     {
       print_version ();
@@ -306,6 +343,14 @@ setfn_maxwords (int flag, int neg, char *arg, struct wsclosure *wsc)
 }
 
 static void
+setfn_namechar (int flag, int neg, char *arg, struct wsclosure *wsc)
+{
+  wsc->wsflags |= WRDSF_OPTIONS;
+  wsc->ws.ws_options |= WRDSO_NAMECHAR;
+  wsc->ws.ws_namechar = arg;
+}
+
+static void
 setfn_global (int flag, int neg, char *arg, struct wsclosure *wsc)
 {
   if (neg)
@@ -323,6 +368,8 @@ setfn_env (int flag, int neg, char *arg, struct wsclosure *wsc)
     wsc->env_type = env_null;
   else if (strcmp (arg, "sys") == 0)
     wsc->env_type = env_sys;
+  else if (strcmp (arg, "extra") == 0)
+    wsc->env_type = env_extra;
   else
     {
       fprintf (stderr, "%s: environment flag: %s\n", progname, arg);
@@ -400,6 +447,7 @@ struct wsopt opttab[] = {
   { "novarsplit",     WRDSO_NOVARSPLIT,     ws_boolean, setfn_option },
   { "nocmdsplit",     WRDSO_NOCMDSPLIT,     ws_boolean, setfn_option },
   { "maxwords",       WRDSO_MAXWORDS, ws_required_argument, setfn_maxwords },
+  { "namechar",       WRDSO_NAMECHAR, ws_required_argument, setfn_namechar },
   /* String options */
   { "delim",          WRDSF_DELIM,  ws_required_argument, setfn_delim },
   { "comment",        WRDSF_COMMENT,ws_required_argument, setfn_comment },
@@ -420,7 +468,7 @@ help (void)
 {
   size_t i;
   
-  printf ("usage: %s [options] [VAR=VALUE...] [-- EXTRA...]\n", progname);
+  printf ("usage: %s [options] [-D VAR=VALUE ...] [VAR=VALUE...] [-- EXTRA...]\n", progname);
   printf ("options are:\n");
   for (i = 0; opttab[i].name; i++)
     {
@@ -480,28 +528,28 @@ print_qword (const char *word, int plaintext)
 
 /* Convert environment to K/V form */
 static char **
-make_env_kv ()
+make_env_kv (char **origenv)
 {
   size_t i, j, size;
   char **newenv;
   
   /* Count the number of entries */
-  for (i = 0; environ[i]; i++)
+  for (i = 0; origenv[i]; i++)
     ;
 
   size = i * 2 + 1;
   newenv = calloc (size, sizeof (newenv[0]));
   assert (newenv != NULL);
 
-  for (i = j = 0; environ[i]; i++)
+  for (i = j = 0; origenv[i]; i++)
     {
-      size_t len = strcspn (environ[i], "=");
+      size_t len = strcspn (origenv[i], "=");
       char *p = malloc (len+1);
       assert (p != NULL);
-      memcpy (p, environ[i], len);
+      memcpy (p, origenv[i], len);
       p[len] = 0;
       newenv[j++] = p;
-      p = strdup (environ[i] + len + 1);
+      p = strdup (origenv[i] + len + 1);
       assert (p != NULL);
       newenv[j++] = p;
     }
@@ -626,7 +674,6 @@ int
 main (int argc, char **argv)
 {
   struct wsclosure wsc;
-  char *fenvbase[128];
   char buf[1024], *ptr, *saved_ptr;
   int next_call = 0;
 
@@ -634,9 +681,8 @@ main (int argc, char **argv)
   wsc.wsflags = 0;
   wsc.env_type = env_sys;
   wsc.offarg = 0;
-  wsc.fenvbase = fenvbase;
-  wsc.fenvmax = sizeof (fenvbase) / sizeof (fenvbase[0]);
   wsc.fenvidx = 0;
+  wsc.xenvidx = 0;
   wsc.ws.ws_options = 0;
   wsc.wsflags = (WRDSF_DEFFLAGS & ~WRDSF_NOVAR) |
                  WRDSF_ENOMEMABRT |
@@ -647,12 +693,14 @@ main (int argc, char **argv)
   while (getwsopt (argc, argv, opttab, &wsc) != EOF)
     ;
 
+  wsc.fenvbase[wsc.fenvidx] = NULL;
+  wsc.xenvbase[wsc.xenvidx] = NULL;
+  
   if (wsc.fenvidx > 0)
     {
-      wsc.fenvbase[wsc.fenvidx] = NULL;
       wsc.wsflags |= WRDSF_GETVAR | WRDSF_CLOSURE;
       wsc.ws.ws_getvar = wsp_getvar;
-      wsc.ws.ws_closure = fenvbase;
+      wsc.ws.ws_closure = wsc.fenvbase;
     }
 
   if (wsoptind < argc)
@@ -674,11 +722,45 @@ main (int argc, char **argv)
       break;
 
     case env_sys:
+      {
+	char **newenv;
+	
+	if (wsc.xenvidx)
+	  {
+	    size_t i, j;
+	    for (i = 0; environ[i]; i++)
+	      ;
+	    newenv = calloc (i + wsc.xenvidx + 1, sizeof (*newenv));
+	    assert (newenv != NULL);
+	    for (i = 0; environ[i]; i++)
+	      {
+		newenv[i] = strdup (environ[i]);
+		assert (newenv[i] != NULL);
+	      }
+	    for (j = 0; j < wsc.xenvidx; j++, i++)
+	      {
+		newenv[i] = strdup (wsc.xenvbase[j]);
+		assert (newenv[i] != NULL);
+	      }
+	    newenv[i] = NULL;
+	  }
+	else
+	  newenv = environ;
+
+	wsc.wsflags |= WRDSF_ENV;
+	if (wsc.wsflags & WRDSF_ENV_KV)
+	  wsc.ws.ws_env = (const char **) make_env_kv (newenv);
+	else
+	  wsc.ws.ws_env = (const char **) newenv;
+      }
+      break;
+
+    case env_extra:
       wsc.wsflags |= WRDSF_ENV;
       if (wsc.wsflags & WRDSF_ENV_KV)
-	wsc.ws.ws_env = (const char **) make_env_kv ();
+	wsc.ws.ws_env = (const char **) make_env_kv (wsc.xenvbase);
       else
-	wsc.ws.ws_env = (const char **) environ;
+	wsc.ws.ws_env = (const char **) wsc.xenvbase;
       break;
     }
   

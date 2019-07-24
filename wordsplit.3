@@ -14,7 +14,7 @@
 .\" You should have received a copy of the GNU General Public License
 .\" along with wordsplit.  If not, see <http://www.gnu.org/licenses/>.
 .\"
-.TH WORDSPLIT 3 "July 9, 2019" "WORDSPLIT" "Wordsplit User Reference"
+.TH WORDSPLIT 3 "July 24, 2019" "WORDSPLIT" "Wordsplit User Reference"
 .SH NAME
 wordsplit \- split string into words 
 .SH SYNOPSIS
@@ -460,6 +460,43 @@ for each such word using
 When matching a pattern, the dot at the start of a name or immediately
 following a slash must be matched explicitly, unless 
 the \fBWRDSO_DOTGLOB\fR option is set.
+.SH VARIABLE NAMES
+By default a shell-like lexical structure of a variable name is
+assumed.  A valid variable name begins with an alphabetical 
+character or underscore and contains alphabetical characters, digits
+and underscores.
+.PP
+The set of characters that constitute a variable name can be
+augmented.  To do so, initialize the \fBws_namechar\fR member to the
+C string containing the characters to be added, set the
+\fBWRDSO_NAMECHAR\fR bit in \fBws_options\fR and set the
+\fBWRDSF_OPTIONS\fR bit in the \fIflags\fR argument.
+.PP
+For example, to allow semicolon in variable names, do:
+.PP
+.EX
+struct wordsplit ws;
+ws.ws_namechar = ":";
+ws.ws_options = WRDSO_NAMECHAR;
+wordsplit(str, &ws, WRDSF_DEFFLAGS|WRDSF_OPTIONS);
+.EE
+.PP
+Certain characters cannot be allowed to be a name costituent.  These
+are:
+.BR $ ,
+.BR { ,
+.BR } ,
+.BR * ,
+.BR @ ,
+.BR \- ,
+.BR + ,
+.BR ? ,
+and
+.BR = .
+If any of these appears in \fBws_namechar\fR, the \fBwordsplit\fR (and
+\fBwordsplit_len\fR) function will return the
+.B WRDSE_USAGE
+error.
 .SH LIMITING THE NUMBER OF WORDS
 The maximum number of words to be returned can be limited by setting
 the \fBws_maxwords\fR member to the desired count, and setting the
@@ -607,6 +644,18 @@ following one is its representation.  For example, the string
 tabulation character and \fB\\n\fR into newline.
 .B WRDSF_ESCAPE
 flag must be set if this member is initialized.
+.TP
+.BI "const char *" ws_namechar
+Lists characters that are allowed in a variable name, in addition to
+alphanumerics and underscore.  The
+.B WRDSO_NAMECHAR
+bit must be set in
+.B ws_options
+for this to take effect.
+.sp
+See the chapter
+.BR "VARIABLE NAMES" ,
+for a detailed discussion.
 .TP
 .BI "void (*" ws_alloc_die ") (wordsplit_t *)"
 This function is called when
@@ -984,6 +1033,18 @@ positional argument references.  A negative argument reference has the
 form \fB${-\fIN\fB}\fR.  It is expanded to the value of the argument
 with index \fB\fIws_paramc\fR \- \fIN\fR, i.e. \fIN\fRth if counting
 from the end.
+.TP
+.B WRDSO_NAMECHAR
+When set, indicates that the
+.B ws_namechar
+member of the
+.B wordsplit_t
+struct has been initialized.
+.sp
+This member allows you to modify the notion of what characters can be
+part of a valid variable name.  See the chapter
+.BR "VARIABLE NAMES" ,
+for a detailed discussion.
 .SH "ERROR CODES"
 .TP
 .BR WRDSE_OK ", " WRDSE_EOF
