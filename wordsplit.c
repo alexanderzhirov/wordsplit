@@ -1442,7 +1442,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 				   && (str[1] == '-'
 				       && ISDIGIT (str[2]))))) != 0))
     {
-      int i0 = str[0] == '-' ? 1 : 0;
+      int i0 = str[1] == '-' ? 1 : 0;
       str++;
       len--;
       for (i = i0; i < len; i++)
