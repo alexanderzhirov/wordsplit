@@ -22,7 +22,11 @@
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
-#include "wordsplit-version.h"
+#ifndef WORDSPLIT_VERSION
+# ifdef HAVE_WORDSPLIT_VERSION_H
+#  include "wordsplit-version.h"
+# endif
+#endif
 #include "wordsplit.h"
 
 extern char **environ;
@@ -95,6 +99,10 @@ struct wsopt
 
 /* Index of the next argument in the argv */
 static int wsoptind = -1;
+
+#ifndef WORDSPLIT_VERSION
+# define "WORDSPLIT_VERSION not defined"
+#endif
 
 void
 print_version (void)
