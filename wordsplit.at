@@ -1,5 +1,5 @@
 # Test suite for wordsplit -*- Autotest -*-
-# Copyright (C) 2014-2021 Sergey Poznyakoff
+# Copyright (C) 2014-2023 Sergey Poznyakoff
 #
 # Wordsplit is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -523,8 +523,8 @@ TOTAL: 3
 
 WSPGROUP()
 
-TESTWSP([C escapes on],[wcp-c-escape],[-cescapes],
-[a\ttab form\ffeed and new\nline],
+TESTWSP([C escapes on],[wcp-c-escape],[-nodefault -dquote -cescapes],
+["a\ttab" "form\ffeed" and "new\nline"],
 [NF: 4
 0: a\ttab
 1: form\ffeed
@@ -533,14 +533,23 @@ TESTWSP([C escapes on],[wcp-c-escape],[-cescapes],
 TOTAL: 4
 ])
 
-TESTWSP([C escapes off],[wcp-c-escape-off],[-nocescapes],
-[a\ttab form\ffeed and new\nline],
+TESTWSP([C escapes off],[wcp-c-escape-off],[-nodefault -dquote -nocescapes],
+["a\ttab" "form\ffeed" and "new\nline"],
 [NF: 4
 0: attab
 1: formffeed
 2: and
 3: newnline
 TOTAL: 4
+])
+
+TESTWSP([C escapes on (unquoted)],[wcp-c-escape],[-nodefault -cescapes],
+[a\ttab \"form\ffeed\" and\ new\\nline],
+[NF: 3
+0: a\ttab
+1: "\"form\ffeed\""
+2: "and new\\nline"
+TOTAL: 3
 ])
 
 TESTWSP([ws elimination],[wsp-ws-elim],[-delim ' ()' -ws -return_delims],

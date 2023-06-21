@@ -1,5 +1,5 @@
 /* wordsplit - a word splitter
-   Copyright (C) 2009-2021 Sergey Poznyakoff
+   Copyright (C) 2009-2023 Sergey Poznyakoff
 
    This program is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -308,5 +308,15 @@ void wordsplit_perror (wordsplit_t *ws);
 const char *wordsplit_strerror (wordsplit_t *ws);
 
 void wordsplit_clearerr (wordsplit_t *ws);
+
+enum
+{
+  WS_ESC_C,     /* C-style escapes, for quoted strings */
+  WS_ESC_C_WS,  /* C-style escapes plus whitespace.  For unquoted words */
+  WS_ESC_DQ,    /* Escape double-quote and backslash. */
+  WS_ESC_DQ_WS, /* Escape double-quote, backslash, and whitespace. */
+};
+
+extern char const *wordsplit_escape[];
 
 #endif

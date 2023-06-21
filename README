@@ -1,7 +1,10 @@
+README file for the wordsplit library
+See the end of file for copying conditions.
+
 * Overview
 
 This package provides a set of C functions for parsing input strings.
-Default parsing rules are are similar to those used in Bourne shell.
+Default parsing rules are similar to those used in Bourne shell.
 This includes tilde expansion, variable expansion, quote removal, word
 splitting, command substitution, and path expansion.  Parsing is
 controlled by a number of settings which allow the caller to alter
@@ -46,7 +49,7 @@ programs.  It consists of the following files:
   wordsplit.c   - Main source file.
   wordsplit.3   - Documentation.
 
-For most uses, you will need only these three.  The rest of files
+For most uses, you will need only these three.  The remaining files
 are for building the autotest-based testsuite:
 
   wsp.c         - Auxiliary test program.
@@ -54,7 +57,7 @@ are for building the autotest-based testsuite:
 
 * Incorporating wordsplit into your project
 
-The project is designed to be used as a git submodule.  To incorporate
+Wordsplit is designed to be used as a git submodule.  To incorporate
 it into your project, first select the location for the wordsplit
 directory within your project.  Then add the submodule at this
 location.  The rest is quite straightforward: you need to add
@@ -117,7 +120,7 @@ Add wordsplit.c to the nodist_program_SOURCES variable:
 
 The nodist_ prefix is necessary to prevent Make from trying to
 distribute this file from the current directory (where it doesn't
-exist of course).  During compilation it will be located using VPATH.
+exist, of course).  During compilation it will be located using VPATH.
 
 Finally, add both wordsplit/wordsplit.c and wordsplit/wordsplit.h to
 the EXTRA_DIST variable and modify AM_CPPFLAGS as shown in the
@@ -213,18 +216,18 @@ Then, add the following fragment to build the auxiliary files:
 
 * History
 
-First version of wordsplit appeared in March 2009 as a part of the
+First version of wordsplit appeared in March 2009 as part of the
 Wydawca[1] project.  Its main usage was to assist in configuration
 file parsing.  The parser subsystem proved to be quite useful and
 soon evolved into a separate project - Grecs[2].  This package had been
 since used (as a git submodule) in a number of other projects, such as
 GNU Dico[3] and Direvent[4], to name a few.
 
-In 2010 the wordsplit sources were incorporated to the GNU
-Mailutils[5] package, where they replaced the obsolete argcv module.
-Mailutils uses its own configuration package, which meant that using
-Grecs was not expedient.  Therefore the sources had been exported from
-Grecs. Since then both Mailutils and Grecs versions are periodically
+In 2010 wordsplit sources were incorporated to the GNU Mailutils[5]
+package, where they replaced the obsolete argcv module.  Mailutils
+uses its own configuration package, which meant that using Grecs was
+not expedient.  Therefore the sources had been exported from
+Grecs. Since then both Mailutils and Grecs versions were periodically
 synchronized.
 
 Several other projects, such as GNU Rush[6] and fileserv[7], followed
@@ -275,7 +278,7 @@ the following information:
 
 * Copying
 
-Copyright (C) 2009-2021 Sergey Poznyakoff
+Copyright (C) 2009-2023 Sergey Poznyakoff
 
 Permission is granted to anyone to make or distribute verbatim copies
 of this document as received, in any medium, provided that the
