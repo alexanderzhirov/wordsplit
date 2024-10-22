@@ -2149,7 +2149,7 @@ wordsplit_pathexpand (struct wordsplit *wsp)
 
 	    default:
 	      free (pattern);
-	      return _wsplt_setctxerr (wsp, WRDSE_GLOBERR, pattern, slen);
+	      return _wsplt_setctxerr (wsp, WRDSE_GLOBERR, str, slen);
 	    }
 
 	  prev = p;

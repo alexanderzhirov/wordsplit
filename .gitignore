@@ -1,2 +1,6 @@
 *~
 .emacs*
+*.o
+.deps/
+.dirstamp
+module.spec
