@@ -101,7 +101,7 @@ struct wsopt
 static int wsoptind = -1;
 
 #ifndef WORDSPLIT_VERSION
-# define "WORDSPLIT_VERSION not defined"
+# error "WORDSPLIT_VERSION not defined"
 #endif
 
 void
