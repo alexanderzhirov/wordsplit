@@ -204,7 +204,7 @@ Then, add the following fragment to build the auxiliary files:
 	  else \
 	      wsversion="unknown"; \
 	  fi;\
-	  echo "#define WORDSPLIT_VERSION \"$wsversion\""; } > \
+	  echo "#define WORDSPLIT_VERSION \"$$wsversion\""; } > \
 	 > $(srcdir)/wordsplit-version.h
 
   AM_CPPFLAGS += -DHAVE_WORDSPLIT_VERSION_H
