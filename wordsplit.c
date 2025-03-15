@@ -1,5 +1,5 @@
 /* wordsplit - a word splitter
-   Copyright (C) 2009-2023 Sergey Poznyakoff
+   Copyright (C) 2009-2025 Sergey Poznyakoff
 
    This program is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -185,7 +185,7 @@ _wsplt_subsplit (struct wordsplit *wsp, struct wordsplit *wss,
 
   wss->ws_options = wsp->ws_options & ~WRDSO_MAXWORDS;
   wss->ws_namechar = wsp->ws_namechar;
-    
+
   flags |= WRDSF_DELIM
 	 | WRDSF_ALLOC_DIE
 	 | WRDSF_ERROR
@@ -330,7 +330,7 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
       wsp->ws_escape[WRDSX_WORD] = wordsplit_escape[WS_ESC_C_WS];
       wsp->ws_escape[WRDSX_QUOTE] = wordsplit_escape[WS_ESC_C];
       wsp->ws_options |= WRDSO_OESC_QUOTE | WRDSO_OESC_WORD
-	              | WRDSO_XESC_QUOTE | WRDSO_XESC_WORD;
+		      | WRDSO_XESC_QUOTE | WRDSO_XESC_WORD;
     }
   else
     {
@@ -353,7 +353,7 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
     }
   else
     wsp->ws_namechar = NULL;
-  
+
   wsp->ws_endp = 0;
   wsp->ws_wordi = 0;
 
@@ -794,7 +794,6 @@ wordsplit_finish (struct wordsplit *wsp)
 	is set.
   */
  again:
-  delim = 0;         /* Delimiter being processed (if any) */
   n = 0;             /* Number of words processed so far */
   p = wsp->ws_head;  /* Current node */
 
@@ -803,56 +802,48 @@ wordsplit_finish (struct wordsplit *wsp)
       struct wordsplit_node *next = p->next;
       if (p->flags & _WSNF_DELIM)
 	{
-	  if (wsp->ws_flags & WRDSF_RETURN_DELIMS)
+	  if (wsp->ws_flags & WRDSF_SQUEEZE_DELIMS)
 	    {
-	      if (wsp->ws_flags & WRDSF_SQUEEZE_DELIMS)
+	      if (next)
 		{
-		  char const *s = wsnode_ptr (wsp, p);
-		  if (delim)
+		  if ((next->flags & _WSNF_DELIM) &&
+		      (wsnode_ptr (wsp, p))[0] == (wsnode_ptr (wsp, next))[0])
 		    {
-		      if (delim == *s)
-			{
-			  wsnode_remove (wsp, p);
-			  p = next;
-			  continue;
-			}
-		      else
-			{
-			  delim = 0;
-			  n++; /* Count this node; it will be returned */
-			}
-		    }
-		  else
-		    {
-		      delim = *s;
+		      wsnode_remove (wsp, p);
 		      p = next;
 		      continue;
 		    }
 		}
+	      else if (wsp->ws_flags & WRDSF_INCREMENTAL)
+		goto restart;
 	    }
-	  else if (wsp->ws_options & WRDSO_MAXWORDS)
+	  else if ((next && (next->flags & _WSNF_DELIM)) &&
+		   (!(wsp->ws_options & WRDSO_RETDELNOTEMPTY)))
+	    {
+	      int rc;
+	      struct wordsplit_node *nulnode;
+	      if ((rc = wsnode_new (wsp, &nulnode)) != 0)
+		return rc;
+	      nulnode->flags = _WSNF_NULL | _WSNF_NOEXPAND;
+	      wsnode_insert (wsp, nulnode, p, 0);
+	      next = nulnode;
+	    }
+
+	  if ((wsp->ws_options & WRDSO_MAXWORDS) &&
+	      !(wsp->ws_flags & WRDSF_RETURN_DELIMS))
 	    {
 	      wsnode_remove (wsp, p);
 	      p = next;
 	      continue;
 	    }
 	}
-      else
-	{
-	  if (delim)
-	    {
-	      /* Last node was a delimiter or a compressed run of delimiters;
-		 Count it, and clear the delimiter marker */
-	      n++;
-	      delim = 0;
-	    }
-	  if (wsp->ws_options & WRDSO_MAXWORDS)
-	    {
-	      if (wsp->ws_wordi + n + 1 == wsp->ws_maxwords)
-		break;
-	    }
-	}
+
       n++;
+
+      if ((wsp->ws_options & WRDSO_MAXWORDS) &&
+	  (wsp->ws_wordi + n == wsp->ws_maxwords))
+	  break;
+
       if (wsp->ws_flags & WRDSF_INCREMENTAL)
 	p = NULL; /* Break the loop */
       else
@@ -875,6 +866,7 @@ wordsplit_finish (struct wordsplit *wsp)
       if (wsp->ws_flags & WRDSF_INCREMENTAL)
 	{
 	  /* Restart the processing, if there's any input left. */
+	restart:
 	  if (wsp->ws_endp < wsp->ws_len)
 	    {
 	      int rc;
@@ -1072,7 +1064,7 @@ wsplt_env_find (struct wordsplit *wsp, const char *name, size_t len)
 	    break;
 	}
     }
-  else 
+  else
     {
       /* Usual (A=B) environment. */
       for (i = 0; wsp->ws_env[i]; i++)
@@ -1680,7 +1672,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	    return 1;
 	  wsnode_insert (wsp, newnode, *ptail, 0);
 	  *ptail = newnode;
-	  newnode->flags = _WSNF_NULL;
+	  newnode->flags = _WSNF_NULL | _WSNF_NOEXPAND;
 	}
       else
 	{
@@ -1726,7 +1718,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	return 1;
       wsnode_insert (wsp, newnode, *ptail, 0);
       *ptail = newnode;
-      newnode->flags = _WSNF_NULL;
+      newnode->flags = _WSNF_NULL | _WSNF_NOEXPAND;
     }
   return 0;
 }
@@ -1897,7 +1889,7 @@ expcmd (struct wordsplit *wsp, const char *str, size_t len,
 	    return 1;
 	  wsnode_insert (wsp, newnode, *ptail, 0);
 	  *ptail = newnode;
-	  newnode->flags = _WSNF_NULL;
+	  newnode->flags = _WSNF_NULL | _WSNF_NOEXPAND;
 	}
       else
 	{
@@ -1928,7 +1920,7 @@ expcmd (struct wordsplit *wsp, const char *str, size_t len,
 	return 1;
       wsnode_insert (wsp, newnode, *ptail, 0);
       *ptail = newnode;
-      newnode->flags = _WSNF_NULL;
+      newnode->flags = _WSNF_NULL | _WSNF_NOEXPAND;
     }
   return 0;
 }
@@ -1983,7 +1975,7 @@ wordsplit_trimws (struct wordsplit *wsp)
 	   n > p->v.segm.beg && ISWS (wsp->ws_input[n - 1]); n--);
       p->v.segm.end = n;
       if (p->v.segm.beg == p->v.segm.end)
-	p->flags |= _WSNF_NULL;
+	p->flags |= _WSNF_NULL | _WSNF_NOEXPAND;
     }
 
   wsnode_nullelim (wsp);
@@ -2355,7 +2347,7 @@ scan_word (struct wordsplit *wsp, size_t start, int consume_all)
   else if (WSP_RETURN_DELIMS (wsp))
     {
       i++;
-      flags |= _WSNF_DELIM;
+      flags |= _WSNF_DELIM | _WSNF_NOEXPAND;
     }
   else if (!(wsp->ws_flags & WRDSF_SQUEEZE_DELIMS))
     flags |= _WSNF_EMPTYOK;

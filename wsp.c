@@ -1,5 +1,5 @@
 /* wsp - test program for wordsplit
-   Copyright (C) 2014-2023 Sergey Poznyakoff
+   Copyright (C) 2014-2025 Sergey Poznyakoff
 
    Wordsplit is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -458,6 +458,7 @@ struct wsopt opttab[] = {
   { "nocmdsplit",     WRDSO_NOCMDSPLIT,     ws_boolean, setfn_option },
   { "maxwords",       WRDSO_MAXWORDS, ws_required_argument, setfn_maxwords },
   { "namechar",       WRDSO_NAMECHAR, ws_required_argument, setfn_namechar },
+  { "retdelnotempty", WRDSO_RETDELNOTEMPTY, ws_boolean, setfn_option },
   /* String options */
   { "delim",          WRDSF_DELIM,  ws_required_argument, setfn_delim },
   { "comment",        WRDSF_COMMENT,ws_required_argument, setfn_comment },

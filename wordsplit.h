@@ -1,5 +1,5 @@
 /* wordsplit - a word splitter
-   Copyright (C) 2009-2023 Sergey Poznyakoff
+   Copyright (C) 2009-2025 Sergey Poznyakoff
 
    This program is free software; you can redistribute it and/or modify it
    under the terms of the GNU General Public License as published by the
@@ -253,6 +253,16 @@ struct wordsplit
 #define WRDSO_PARAM_NEGIDX   0x00008000
 /* ws_namechar member is initialized */
 #define WRDSO_NAMECHAR       0x00010000
+
+/* If WRDSF_RETURN_DELIMS is set and WRDSF_SQUEEZE_DELIMS is not, wordsplit
+   returns an empty word between each pair of contiguous delimiters.  This
+   behavior is consistent with that without the WRDSF_RETURN_DELIMS flag.
+   However, earlier versions (v1.1) behaved differently: several contiguous
+   delimiters were returned one after another, without empty words in between.
+   The WRDSO_RETDELNOTEMPTY option mimics that behaviour.  It is not advised to
+   be used, except to ensure backward compatibility with earlier wordsplit
+   versions. */
+#define WRDSO_RETDELNOTEMPTY 0x00020000
 
 #define WRDSO_BSKEEP          WRDSO_BSKEEP_WORD
 #define WRDSO_OESC            WRDSO_OESC_WORD
