@@ -766,7 +766,6 @@ wordsplit_finish (struct wordsplit *wsp)
 {
   struct wordsplit_node *p;
   size_t n;
-  int delim;
 
   /* Postprocess delimiters. It would be rather simple, if it weren't for
      the incremental operation.
