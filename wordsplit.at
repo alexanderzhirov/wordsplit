@@ -1205,6 +1205,71 @@ TESTWSP([alternate value],[wsp-alt wsp-alt03],
 TOTAL: 2
 ])
 
+AT_BANNER([Substring removal])
+TESTWSP([strip shortest prefix],[wsp-strip wsp-spref],
+[-DA=talis:ac:tanta -DB=talis:ac -DC=talis],
+[${A#*:}
+${B#*:}
+${C#*:}],
+[NF: 1
+0: ac:tanta
+TOTAL: 1
+NF: 1
+0: ac
+TOTAL: 1
+NF: 1
+0: talis
+TOTAL: 1
+])
+
+TESTWSP([strip longest prefix],[wsp-strip wsp-lpref],
+[-DA=talis:ac:tanta -DB=talis:ac -DC=talis],
+[${A##*:}
+${B##*:}
+${C##*:}],
+[NF: 1
+0: tanta
+TOTAL: 1
+NF: 1
+0: ac
+TOTAL: 1
+NF: 1
+0: talis
+TOTAL: 1
+])
+
+TESTWSP([strip shortest suffix],[wsp-strip wsp-ssuf],
+[-DA=talis:ac:tanta -DB=talis:ac -DC=talis],
+[${A%:*}
+${B%:*}
+${C%:*}],
+[NF: 1
+0: talis:ac
+TOTAL: 1
+NF: 1
+0: talis
+TOTAL: 1
+NF: 1
+0: talis
+TOTAL: 1
+])
+
+TESTWSP([strip longest suffix],[wsp-strip wsp-lsuf],
+[-DA=talis:ac:tanta -DB=talis:ac -DC=talis],
+[${A%%:*}
+${B%%:*}
+${C%%:*}],
+[NF: 1
+0: talis
+TOTAL: 1
+NF: 1
+0: talis
+TOTAL: 1
+NF: 1
+0: talis
+TOTAL: 1
+])
+
 m4_popdef([TESTWSP])
 m4_popdef([wspnum])
 m4_popdef([wspid])

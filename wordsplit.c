@@ -1374,6 +1374,236 @@ expand_paramv (struct wordsplit *wsp, struct wordsplit_node **ptail, int flg,
 
   return 0;
 }
+
+enum
+  {
+    WILD_FALSE = 0,
+    WILD_TRUE,
+    WILD_ABORT
+  };
+
+static int
+match_char_class (char const **pexpr, char c)
+{
+  int res;
+  int rc;
+  char const *expr = *pexpr;
+
+  expr++;
+  if (*expr == '^')
+    {
+      res = 0;
+      expr++;
+    }
+  else
+    res = 1;
+
+  if (*expr == '-' || *expr == ']')
+    rc = c == *expr++;
+  else
+    rc = !res;
+
+  for (; *expr && *expr != ']'; expr++)
+    {
+      if (rc == res)
+	{
+	  if (*expr == '\\' && expr[1] == ']')
+	    expr++;
+	}
+      else if (expr[1] == '-')
+	{
+	  if (*expr == '\\')
+	    rc = *++expr == c;
+	  else
+	    {
+	      rc = *expr <= c && c <= expr[2];
+	      expr += 2;
+	    }
+	}
+      else if (*expr == '\\' && expr[1] == ']')
+	rc = *++expr == c;
+      else
+	rc = *expr == c;
+    }
+  *pexpr = *expr ? expr + 1 : expr;
+  return rc == res;
+}
+
+#define END_OF_NAME(s,l) ((l) == 0 || *(s) == 0)
+#define NEXT_CHAR(s,l) (s++, l--)
+
+int
+wilder_match (char const *expr, char const *name, size_t len)
+{
+  int c;
+
+  while (expr && *expr)
+    {
+      if (END_OF_NAME (name, len) && *expr != '*')
+	return WILD_ABORT;
+      switch (*expr)
+	{
+	case '*':
+	  while (*++expr == '*')
+	    ;
+	  if (*expr == 0)
+	    return WILD_TRUE;
+	  while (!END_OF_NAME (name, len))
+	    {
+	      int res;
+	      res = wilder_match (expr, name, len);
+	      if (res != WILD_FALSE)
+		return res;
+	      NEXT_CHAR (name, len);
+	    }
+	  return WILD_ABORT;
+
+	case '?':
+	  expr++;
+	  NEXT_CHAR (name, len);
+	  break;
+
+	case '[':
+	  if (!match_char_class (&expr, *name))
+	    return WILD_FALSE;
+	  NEXT_CHAR (name, len);
+	  break;
+
+	case '\\':
+	  if (expr[1])
+	    {
+	      c = *++expr; expr++;
+	      if (*name != c)
+		return WILD_FALSE;
+	      NEXT_CHAR (name, len);
+	      break;
+	    }
+	  /* fall through */
+	default:
+	  if (*expr != *name)
+	    return WILD_FALSE;
+	  expr++;
+	  NEXT_CHAR (name, len);
+	}
+    }
+  return END_OF_NAME (name, len) ? WILD_TRUE : WILD_FALSE;
+}
+
+/* Return 0 if first LEN bytes of NAME match globbing pattern EXPR. */
+int
+wildmatch (char const *expr, char const *name, size_t len)
+{
+  return wilder_match (expr, name, len) != WILD_TRUE;
+}
+
+/* Strip from the VALUE a prefix (if PREF) or suffix that matches the
+   globbing PATTERN as per the matching function MATCH. */
+static void
+strip (char *value, char const *pattern,
+       char *(match)(char const *, char *, size_t, size_t *), int pref)
+{
+  size_t size = strlen (pattern);
+
+  if (!(size == 0 && value[0] == 0))
+    {
+      size_t len = strlen (value);
+      if (match (pattern, value, len, &size))
+	{
+	  len -= size;
+	  if (pref)
+	    memmove (value, value + size, len);
+	  value[len] = 0;
+	}
+    }
+}
+
+static char *
+match_left (char const *pattern, char *string, size_t size, size_t *ret_len)
+{
+  size_t len = 0;
+  while (len < size)
+    {
+      if (wildmatch (pattern, string, len) == 0)
+	{
+	  *ret_len = len;
+	  return string;
+	}
+      len++;
+    }
+  return NULL;
+}
+
+static char *
+scan_left (char const *pattern, char *string, size_t size, size_t *ret_len)
+{
+  while (1)
+    {
+      if (wildmatch (pattern, string, size) == 0)
+	{
+	  *ret_len = size;
+	  return string;
+	}
+      if (size == 0)
+	break;
+      string++;
+      size--;
+    }
+  return NULL;
+}
+
+static char *
+match_right (char const *pattern, char *string, size_t size, size_t *ret_len)
+{
+  while (1)
+    {
+      if (wildmatch (pattern, string, size) == 0)
+	{
+	  *ret_len = size;
+	  return string;
+	}
+      if (size == 0)
+	break;
+      size--;
+    }
+  return NULL;
+}
+
+static char *
+scan_right (char const *pattern, char *string, size_t size, size_t *ret_len)
+{
+	size_t len = 0;
+	char *str = string + size;
+	while (len < size)
+	  {
+	    if (wildmatch(pattern, str, len) == 0)
+	      {
+		*ret_len = len;
+		return str;
+	      }
+	    str--;
+	    len++;
+	  }
+	return NULL;
+}
+
+
+static inline void
+remove_prefix (char *value, char const *pattern)
+{
+  if (*pattern == '#')
+    strip (value, pattern + 1, match_right, 1);
+  else
+    strip (value, pattern, match_left, 1);
+}
+
+static inline void
+remove_suffix (char *value, char const *pattern)
+{
+  if (*pattern == '%')
+    strip (value, pattern + 1, scan_left, 0);
+  else
+    strip (value, pattern, scan_right, 0);
+}
 
 static int
 expvar (struct wordsplit *wsp, const char *str, size_t len,
@@ -1445,7 +1675,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	      *pend = str + i;
 	      break;
 	    }
-	  else if (strchr ("-+?=", str[i]))
+	  else if (strchr ("-+?=%#", str[i]))
 	    {
 	      size_t j;
 
@@ -1453,6 +1683,8 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	      if (find_closing_paren (str, i, len, &j, "{}"))
 		return _wsplt_seterr (wsp, WRDSE_CBRACE);
 	      if (i > i0 + 1 && str[i-1] == ':')
+		/* The final clause of the enclosing conditional makes
+		   sure the colon can appear only before "-+?=". */
 		i--;
 	      *pend = str + j;
 	      break;
@@ -1540,19 +1772,31 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
   switch (rc)
     {
     case WRDSE_OK:
-      if (defstr && *defstr == '+')
+      if (defstr)
 	{
-	  size_t size = *pend - ++defstr;
-
-	  rc = _wsplt_subsplit (wsp, &ws, defstr, size,
+	  size_t size = *pend - defstr;
+	  rc = _wsplt_subsplit (wsp, &ws, defstr + 1, size - 1,
 				WRDSF_NOSPLIT | WRDSF_WS | WRDSF_QUOTE |
 				(wsp->ws_flags &
 				 (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
 	  if (rc)
 	    return rc;
-	  free (value);
-	  value = ws.ws_wordv[0];
-	  ws.ws_wordv[0] = NULL;
+
+	  switch (*defstr)
+	    {
+	    case '%':
+	      remove_suffix (value, ws.ws_wordv[0]);
+	      break;
+
+	    case '#':
+	      remove_prefix (value, ws.ws_wordv[0]);
+	      break;
+
+	    case '+':
+	      free (value);
+	      value = ws.ws_wordv[0];
+	      ws.ws_wordv[0] = NULL;
+	    }
 	  wordsplit_free (&ws);
 	}
       break;
