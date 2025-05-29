@@ -1389,6 +1389,43 @@ NF: 1
 TOTAL: 1
 ])
 
+AT_BANNER([Ternary operator])
+TESTWSP([If unset],[wsp-ternary wsp-ternary-1],
+[-DB= -DC=val],
+[${A|set|unset}
+${B|set|unset}
+${C|set|unset}],
+[NF: 1
+0: unset
+TOTAL: 1
+NF: 1
+0: set
+TOTAL: 1
+NF: 1
+0: set
+TOTAL: 1
+],
+[],
+[unset A;])
+
+TESTWSP([If nul or unset],[wsp-ternary wsp-ternary-2],
+[-DB= -DC=val],
+[${A:|set|unset}
+${B:|set|unset}
+${C:|set|unset}],
+[NF: 1
+0: unset
+TOTAL: 1
+NF: 1
+0: unset
+TOTAL: 1
+NF: 1
+0: set
+TOTAL: 1
+],
+[],
+[unset A;])
+
 m4_popdef([TESTWSP])
 m4_popdef([wspnum])
 m4_popdef([wspid])

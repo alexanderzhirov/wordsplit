@@ -250,6 +250,15 @@ Otherwise, the value of \fIvariable\fR is substituted.
 .BR "Use Alternate Value" .
 If \fIvariable\fR is null or unset, nothing is substituted, otherwise the
 expansion of \fIword\fR is substituted.
+.TP
+.BI ${ variable :| word1 | word2 }
+.BR "Ternary operator" .
+Unless \fIvariable\fR is null or unset, substitutes the expansion of
+\fIword1\fR, otherwise the expansion of \fIword2\fR.
+.PP
+The above notation is consistent with the POSIX shell, except for the
+.BI ${ variable :| word1 | word2 }
+form, which is an extension.
 .PP
 The following constructs expand to the modified value of the
 referenced variable:

@@ -1737,6 +1737,78 @@ gsubst (int cmd,
   return buf.base;
 }
 
+static char const *
+ternary_select (char const *expr, size_t len, int part, size_t *ret_len)
+{
+  char const *end = expr + len;
+  char const *p;
+
+  for (p = expr; p < end && *p != '|';)
+    {
+      if (*p == '\\' && p + 1 < end)
+	++p;
+      ++p;
+    }
+  if (part == 0)
+    {
+      *ret_len = p - expr;
+      return expr;
+    }
+  else if (p == end)
+    return NULL;
+
+  p++;
+  *ret_len = end - p;
+  return p;
+}
+
+static int
+ternary_expand_true (struct wordsplit *wsp, char const *expr, size_t len,
+		     char **ret_ptr)
+{
+  struct wordsplit ws;
+  int rc;
+
+  expr = ternary_select (expr, len, 0, &len);
+  rc = _wsplt_subsplit (wsp, &ws, expr, len,
+			WRDSF_NOSPLIT | WRDSF_WS |
+			WRDSF_QUOTE |
+			(wsp->ws_flags &
+			 (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
+  if (rc)
+    return _wsplt_nomem (wsp);
+  *ret_ptr = ws.ws_wordv[0];
+  ws.ws_wordv[0] = 0;
+  wordsplit_free (&ws);
+  return 0;
+}
+
+static int
+ternary_expand_false (struct wordsplit *wsp, char const *expr, size_t len,
+		      char **ret_ptr)
+{
+  struct wordsplit ws;
+  int rc;
+
+  expr = ternary_select (expr, len, 1, &len);
+  if (!expr)
+    *ret_ptr = NULL;
+  else
+    {
+      rc = _wsplt_subsplit (wsp, &ws, expr, len,
+			    WRDSF_NOSPLIT | WRDSF_WS |
+			    WRDSF_QUOTE |
+			    (wsp->ws_flags &
+			     (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
+      if (rc)
+	return _wsplt_nomem (wsp);
+      *ret_ptr = ws.ws_wordv[0];
+      ws.ws_wordv[0] = 0;
+      wordsplit_free (&ws);
+    }
+  return 0;
+}
+
 static int
 expvar (struct wordsplit *wsp, const char *str, size_t len,
 	struct wordsplit_node **ptail, const char **pend, int flg)
@@ -1807,7 +1879,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	      *pend = str + i;
 	      break;
 	    }
-	  else if (strchr ("-+?=%#/", str[i]))
+	  else if (strchr ("-+?=|%#/", str[i]))
 	    {
 	      size_t j;
 
@@ -1816,7 +1888,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 		return _wsplt_seterr (wsp, WRDSE_CBRACE);
 	      if (i > i0 + 1 && str[i-1] == ':')
 		/* The final clause of the enclosing conditional makes
-		   sure the colon can appear only before "-+?=". */
+		   sure the colon can appear only before "-+?=|". */
 		i--;
 	      *pend = str + j;
 	      break;
@@ -1837,7 +1909,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	    }
 	  else if (!is_name_char (wsp, str[i]))
 	    {
-	      if (str[i] == ':' && i + 1 < len && strchr ("-+?=", str[i+1]))
+	      if (str[i] == ':' && i + 1 < len && strchr ("-+?=|", str[i+1]))
 		continue;
 	      return expvar_recover (wsp, str - 1, ptail, pend, flg);
 	    }
@@ -1947,7 +2019,10 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 					(wsp->ws_flags &
 					 (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
 		  if (rc)
-		    return rc;
+		    {
+		      free (value);
+		      return rc;
+		    }
 		  subst = substbuf = ws.ws_wordv[0];
 		  ws.ws_wordv[0] = NULL;
 		  wordsplit_free (&ws);
@@ -1968,15 +2043,27 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 				    (wsp->ws_flags &
 				     (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
 	      if (rc)
-		return rc;
+		{
+		  free (value);
+		  return rc;
+		}
 
 	      repl = gsubst (cmd, value, ws.ws_wordv[0], subst, substlen);
 	      wordsplit_free (&ws);
 	      free (substbuf);
+	      free (value);
 	      if (!repl)
 		return _wsplt_nomem (wsp);
-	      free (value);
 	      value = repl;
+	    }
+	  else if (*defstr == '|')
+	    {
+	      char *p;
+	      rc = ternary_expand_true (wsp, defstr + 1, size - 1, &p);
+	      free (value);
+	      if (rc)
+		return rc;
+	      value = p;
 	    }
 	  else
 	    {
@@ -2014,7 +2101,6 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	  if (*defstr == '-' || *defstr == '=')
 	    {
 	      size = *pend - ++defstr;
-
 	      rc = _wsplt_subsplit (wsp, &ws, defstr, size,
 				    WRDSF_NOSPLIT | WRDSF_WS | WRDSF_QUOTE |
 				    (wsp->ws_flags &
@@ -2039,6 +2125,15 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 		  free (value);
 		  return rc;
 		}
+	    }
+	  else if (*defstr == '|')
+	    {
+	      char *p;
+	      size = *pend - ++defstr;
+	      rc = ternary_expand_false (wsp, defstr, size, &p);
+	      if (rc)
+		return rc;
+	      value = p;
 	    }
 	  else
 	    {
