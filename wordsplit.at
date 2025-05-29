@@ -1270,6 +1270,125 @@ NF: 1
 TOTAL: 1
 ])
 
+AT_BANNER([Pattern substitution])
+TESTWSP([Replace first match],
+[wsp-patsubst wsp-patsubst-repl-first-match],
+[-DX=foobarbazberquz],
+[${X/b?r/NEEDLE}],
+[NF: 1
+0: fooNEEDLEbazberquz
+TOTAL: 1
+])
+
+TESTWSP([Remove first match],
+[wsp-patsubst wsp-patsubst-rem-first-match],
+[-DX=foobarbazberquz],
+[${X/b?r/}
+${X/b?r}],
+[NF: 1
+0: foobazberquz
+TOTAL: 1
+NF: 1
+0: foobazberquz
+TOTAL: 1
+])
+
+TESTWSP([Replace all matches],
+[wsp-patsubst wsp-patsubst-all-matches],
+[-DX=foobarbazberquz],
+[${X//b?r/NEEDLE}],
+[NF: 1
+0: fooNEEDLEbazNEEDLEquz
+TOTAL: 1
+])
+
+TESTWSP([Remove all matches],
+[wsp-patsubst wsp-patsubst-rem-all-matches],
+[-DX=foobarbazberquz],
+[${X//b?r/}
+${X//b?r}],
+[NF: 1
+0: foobazquz
+TOTAL: 1
+NF: 1
+0: foobazquz
+TOTAL: 1
+])
+
+TESTWSP([No match at the beginning],
+[wsp-patsubst wsp-patsubst-no-beg-match],
+[-DX=aberfoobar],
+[${X/#b?r/NEEDLE}],
+[NF: 1
+0: aberfoobar
+TOTAL: 1
+])
+
+TESTWSP([Replace match at the beginning],
+[wsp-patsubst wsp-patsubst-repl-beg-match],
+[-DX=berfoobar],
+[${X/#b?r/NEEDLE}],
+[NF: 1
+0: NEEDLEfoobar
+TOTAL: 1
+])
+
+TESTWSP([Remove match at the beginning],
+[wsp-patsubst wsp-patsubst-rem-beg-match],
+[-DX=berfoobar],
+[${X/#b?r/}
+${X/#b?r}],
+[NF: 1
+0: foobar
+TOTAL: 1
+NF: 1
+0: foobar
+TOTAL: 1
+])
+
+TESTWSP([Replace match at the end],
+[wsp-patsubst wsp-patsubst-repl-end-match],
+[-DX=berfoobar],
+[${X/%b?r/NEEDLE}],
+[NF: 1
+0: berfooNEEDLE
+TOTAL: 1
+])
+
+TESTWSP([Remove match at the end],
+[wsp-patsubst wsp-patsubst-rem-end-match],
+[-DX=berfoobar],
+[${X/%b?r/}
+${X/%b?r}],
+[NF: 1
+0: berfoo
+TOTAL: 1
+NF: 1
+0: berfoo
+TOTAL: 1
+])
+
+TESTWSP([Escape special chars],
+[wsp-patsubst wsp-patsubst-escape],
+[-DX=var/barbaz -DY=var/bar/baz],
+[${X/\/bar/BAR}
+${X/\/bar/}
+${X/\/bar}
+${Y/\/bar\//BAR}],
+[NF: 1
+0: varBARbaz
+TOTAL: 1
+NF: 1
+0: varbaz
+TOTAL: 1
+NF: 1
+0: varbaz
+TOTAL: 1
+NF: 1
+0: varBARbaz
+TOTAL: 1
+])
+
 m4_popdef([TESTWSP])
 m4_popdef([wspnum])
 m4_popdef([wspid])

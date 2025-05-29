@@ -39,6 +39,10 @@
 
 #include <wordsplit.h>
 
+#ifndef SIZE_MAX
+# define SIZE_MAX (~((size_t)0))
+#endif
+
 #define ISWS(c) ((c)==' '||(c)=='\t'||(c)=='\n')
 #define ISDELIM(ws,c) \
   (strchr ((ws)->ws_delim, (c)) != NULL)
@@ -1171,7 +1175,7 @@ wsplt_assign_var (struct wordsplit *wsp, const char *name, size_t namelen,
 	{
 	  size_t n = wsp->ws_envsiz;
 
-	  if ((size_t) -1 / 3 * 2 / sizeof (wsp->ws_envbuf[0]) <= n)
+	  if (SIZE_MAX / 3 * 2 / sizeof (wsp->ws_envbuf[0]) <= n)
 	    return _wsplt_nomem (wsp);
 	  n += (n + 1) / 2;
 	  newenv = realloc (wsp->ws_envbuf, n * sizeof (wsp->ws_envbuf[0]));
@@ -1253,7 +1257,7 @@ wsplt_assign_param (struct wordsplit *wsp, int param_idx, char *value)
 	{
 	  size_t n = wsp->ws_paramsiz;
 
-	  if ((size_t) -1 / 3 * 2 / sizeof (wsp->ws_parambuf[0]) <= n)
+	  if (SIZE_MAX / 3 * 2 / sizeof (wsp->ws_parambuf[0]) <= n)
 	    return _wsplt_nomem (wsp);
 	  n += (n + 1) / 2;
 	  parambuf = realloc (wsp->ws_parambuf, n * sizeof (wsp->ws_parambuf[0]));
@@ -1605,6 +1609,134 @@ remove_suffix (char *value, char const *pattern)
     strip (value, pattern, scan_right, 0);
 }
 
+struct growbuf
+{
+  char *base;
+  size_t len;
+  size_t cap;
+};
+
+static int
+growbuf_expand (struct growbuf *bp, size_t size)
+{
+  if (bp->len + size >= bp->cap)
+    {
+      char *np;
+      if (bp->cap == 0)
+	{
+	  bp->cap = 64;
+	}
+      else if (SIZE_MAX / 2 < bp->cap)
+	{
+	  free (bp->base);
+	  return -1;
+	}
+      else
+	bp->cap *= 2;
+      if ((np = realloc (bp->base, bp->cap)) == NULL)
+	{
+	  free (bp->base);
+	  return -1;
+	}
+      bp->base = np;
+    }
+  return 0;
+}
+
+static int
+growbuf_add (struct growbuf *bp, char const *str, size_t size)
+{
+  if (growbuf_expand (bp, size))
+    return -1;
+  memcpy (bp->base + bp->len, str, size);
+  bp->len += size;
+  return 0;
+}
+
+static char *
+gsubst (int cmd,
+	char *value, char const *pattern, char const *subst, size_t substlen)
+{
+  size_t len = strlen (value);
+  size_t size;
+  struct growbuf buf = { NULL, 0, 0 };
+
+  switch (cmd)
+    {
+    case '#':
+      if (match_right (pattern, value, len, &size))
+	{
+	  if (growbuf_add (&buf, subst, substlen))
+	    return NULL;
+	  if (size < len && growbuf_add (&buf, value + size, len - size))
+	    return NULL;
+	}
+      else if (growbuf_add (&buf, value, len))
+	return NULL;
+      break;
+
+    case '%':
+      if (scan_left (pattern, value, len, &size))
+	{
+	  if (size < len && growbuf_add (&buf, value, len - size))
+	    return NULL;
+	  if (growbuf_add (&buf, subst, substlen))
+	    return NULL;
+	}
+      else if (growbuf_add (&buf, value, len))
+	return NULL;
+      break;
+
+    case '/':
+      /* Replace all occurrences. */
+      while (len > 0)
+	{
+	  char const *s;
+	  size_t n;
+
+	  if (match_right (pattern, value, len, &size))
+	    {
+	      s = subst;
+	      n = substlen;
+	      value += size;
+	      len -= size;
+	    }
+	  else
+	    {
+	      s = value;
+	      n = 1;
+	      value++;
+	      len--;
+	    }
+	  if (growbuf_add (&buf, s, n))
+	    return NULL;
+	}
+      break;
+
+    default:
+      /* Replace first occurrence. */
+      while (len > 0)
+	{
+	  if (match_right (pattern, value, len, &size))
+	    {
+	      growbuf_add (&buf, subst, substlen);
+	      if (size < len)
+		growbuf_add (&buf, value + size, len - size);
+	      break;
+	    }
+	  else
+	    {
+	      growbuf_add (&buf, value, 1);
+	      value++;
+	      len--;
+	    }
+	}
+    }
+  if (growbuf_add (&buf, "", 1))
+    return NULL;
+  return buf.base;
+}
+
 static int
 expvar (struct wordsplit *wsp, const char *str, size_t len,
 	struct wordsplit_node **ptail, const char **pend, int flg)
@@ -1675,7 +1807,7 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
 	      *pend = str + i;
 	      break;
 	    }
-	  else if (strchr ("-+?=%#", str[i]))
+	  else if (strchr ("-+?=%#/", str[i]))
 	    {
 	      size_t j;
 
@@ -1775,29 +1907,103 @@ expvar (struct wordsplit *wsp, const char *str, size_t len,
       if (defstr)
 	{
 	  size_t size = *pend - defstr;
-	  rc = _wsplt_subsplit (wsp, &ws, defstr + 1, size - 1,
-				WRDSF_NOSPLIT | WRDSF_WS | WRDSF_QUOTE |
-				(wsp->ws_flags &
-				 (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
-	  if (rc)
-	    return rc;
 
-	  switch (*defstr)
+	  if (*defstr == '/')
 	    {
-	    case '%':
-	      remove_suffix (value, ws.ws_wordv[0]);
-	      break;
+	      char *substbuf = NULL;
+	      char const *subst;
+	      size_t substlen;
+	      char *repl;
+	      int cmd;
+	      char const *end;
 
-	    case '#':
-	      remove_prefix (value, ws.ws_wordv[0]);
-	      break;
+	      defstr++;
+	      size--;
 
-	    case '+':
+	      end = defstr + size;
+	      subst = defstr;
+	      if ((*subst == '\\' || *subst == '/') && size > 1)
+		subst += 2;
+	      while (subst < end && *subst != '/')
+		{
+		  if (*subst == '\\' && subst + 1 < end)
+		    ++subst;
+		  ++subst;
+		}
+
+	      if (subst == end)
+		{
+		  subst = "";
+		  substlen = 0;
+		}
+	      else
+		{
+		  subst++;
+		  substlen = end - subst;
+		  size -= substlen + 1;
+		  rc = _wsplt_subsplit (wsp, &ws, subst, substlen,
+					WRDSF_NOSPLIT | WRDSF_WS |
+					WRDSF_QUOTE |
+					(wsp->ws_flags &
+					 (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
+		  if (rc)
+		    return rc;
+		  subst = substbuf = ws.ws_wordv[0];
+		  ws.ws_wordv[0] = NULL;
+		  wordsplit_free (&ws);
+		}
+
+	      cmd = *defstr;
+	      switch (cmd) {
+	      case '#':
+	      case '%':
+	      case '/':
+	      case '\\':
+		defstr++;
+		size--;
+	      }
+
+	      rc = _wsplt_subsplit (wsp, &ws, defstr, size,
+				    WRDSF_NOSPLIT | WRDSF_WS | WRDSF_QUOTE |
+				    (wsp->ws_flags &
+				     (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
+	      if (rc)
+		return rc;
+
+	      repl = gsubst (cmd, value, ws.ws_wordv[0], subst, substlen);
+	      wordsplit_free (&ws);
+	      free (substbuf);
+	      if (!repl)
+		return _wsplt_nomem (wsp);
 	      free (value);
-	      value = ws.ws_wordv[0];
-	      ws.ws_wordv[0] = NULL;
+	      value = repl;
 	    }
-	  wordsplit_free (&ws);
+	  else
+	    {
+	      rc = _wsplt_subsplit (wsp, &ws, defstr + 1, size - 1,
+				    WRDSF_NOSPLIT | WRDSF_WS | WRDSF_QUOTE |
+				    (wsp->ws_flags &
+				     (WRDSF_NOVAR | WRDSF_NOCMD)), 1);
+	      if (rc)
+		return rc;
+
+	      switch (*defstr)
+		{
+		case '%':
+		  remove_suffix (value, ws.ws_wordv[0]);
+		  break;
+
+		case '#':
+		  remove_prefix (value, ws.ws_wordv[0]);
+		  break;
+
+		case '+':
+		  free (value);
+		  value = ws.ws_wordv[0];
+		  ws.ws_wordv[0] = NULL;
+		}
+	      wordsplit_free (&ws);
+	    }
 	}
       break;
 
