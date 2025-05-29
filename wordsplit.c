@@ -275,9 +275,9 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
   if (!(wsp->ws_flags & WRDSF_ERROR))
     wsp->ws_error = _wsplt_error;
 
-  if (!(wsp->ws_flags & WRDSF_NOVAR))
+  /* These will be initialized on first variable assignment. */
+  if (!(flags & WRDSF_REUSE))
     {
-      /* These will be initialized on first variable assignment */
       wsp->ws_envidx = wsp->ws_envsiz = 0;
       wsp->ws_envbuf = NULL;
     }
