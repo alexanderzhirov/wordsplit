@@ -55,6 +55,8 @@ are for building the autotest-based testsuite:
   wsp.c         - Auxiliary test program.
   wordsplit.at  - The source for the testsuite.
 
+A standalone testsuite is available in subdirectory "test".
+
 * Incorporating wordsplit into your project
 
 Wordsplit is designed to be used as a git submodule.  To incorporate
@@ -66,7 +68,7 @@ to the distributed files.
 
 The following will describe each step in detail.  For the rest of this
 discussion it is supposed that 'wordsplit' is the name of the location
-selected for the submodule.  It is also supposed that your project
+chosen for the submodule.  It is also supposed that your project
 uses GNU autotools framework.  If you are using plain makefiles, these
 instructions are easy to convert to such use as well.
 
@@ -151,6 +153,8 @@ which can be included to a GNU autotest-based testsuite source.
 The discussion below is for those who wish to include wordsplit
 testsuite into their project.  It assumes that the hosting project
 already has an autotest-based testsuite.
+
+Use files in the test subdirectory as an example.
 
 ** Additional files
 
