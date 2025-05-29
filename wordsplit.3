@@ -14,7 +14,7 @@
 .\" You should have received a copy of the GNU General Public License
 .\" along with wordsplit.  If not, see <http://www.gnu.org/licenses/>.
 .\"
-.TH WORDSPLIT 3 "March 15, 2025" "WORDSPLIT" "Wordsplit User Reference"
+.TH WORDSPLIT 3 "May 29, 2025" "WORDSPLIT" "Wordsplit User Reference"
 .SH NAME
 wordsplit \- split string into words 
 .SH SYNOPSIS
@@ -250,6 +250,67 @@ Otherwise, the value of \fIvariable\fR is substituted.
 .BR "Use Alternate Value" .
 If \fIvariable\fR is null or unset, nothing is substituted, otherwise the
 expansion of \fIword\fR is substituted.
+.PP
+The following constructs expand to the modified value of the
+referenced variable:
+.TP
+.BI ${ variable # word }
+.BR "Remove Shortest Prefix Pattern" .
+The
+.I word
+is expanded to produce a pattern.  If that pattern matches the
+beginning of the expanded value of
+.IR variable ,
+then this construct expands to the expanded value of
+.I variable
+with the shortest matching pattern removed.
+.TP
+.BI ${ variable ## word }
+.BR "Remove Longest Prefix Pattern" .
+The \fIword\fR is expanded to produce a pattern.  If that pattern
+matches the beginning of the expanded value of \fIvariable\fR, then
+the result of the expansion is the expanded value of \fIvariable\fR
+with the longest matching pattern removed.
+.TP
+.BI ${ variable % word }
+.BR "Remove Shortest Suffix Pattern" .
+The \fIword\fR is expanded to produce a pattern.  If that pattern
+matches a trailing portion of the expanded value of \fIvariable\fR,
+then the result of the expansion is the expanded value of
+\fIvariable\fR with the shortest matching pattern removed.
+.TP
+.BI ${ variable %% word }
+.BR "Remove Longest Suffix Pattern" .
+The \fIword\fR is expanded to produce a pattern.  If that pattern
+matches a trailing portion of the expanded value of \fIvariable\fR,
+then the result of the expansion is the expanded value of
+\fIvariable\fR with the longest matching pattern removed.
+.TP
+.BI ${ variable / pattern / subst }
+.BR "Pattern Substitution" .
+Both \fIpattern\fR and \fIsubst\fR are expanded.  The \fIvariable\fR
+is expanded and the longest match of \fIpattern\fR against its value
+is replaced with the expansion of \fIsubst\fR.  By default only the
+first match is replaced.  If \fIpattern\fR begins with \fB/\.fR, all
+matches of \fIpattern\fR are replaced with \fIsubst\fR.  If it begins
+with \fB#\fR, the match is replaced only if it occurs at the beginning
+of the expanded value of \fIvariable\fR.  Conversely, if it begins
+with \fB%\fR, the match is replaced only if it occurs at the end of
+the expanded value of \fIvariable\fR.  To match the special characters
+(
+.BR / ,
+.BR # ,
+or
+.BR % )
+literally, precede them with a backslash.
+.PP
+If the pattern does not match the expanded variable, the five
+constructs above result in the expanded value of the variable
+unchanged.
+.PP
+In all expansion forms above, the \fIword\fR, \fIpattern\fR, and
+\fIsubst\fR parts can contain variable expansions, command
+substitutions, single and double-quoted parts.
 .PP
 Unless the above forms are used, a reference to an undefined variable
 expands to empty string.  Three flags affect this behavior.  If the
