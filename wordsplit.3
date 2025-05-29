@@ -254,7 +254,10 @@ expansion of \fIword\fR is substituted.
 .BI ${ variable :| word1 | word2 }
 .BR "Ternary operator" .
 Unless \fIvariable\fR is null or unset, substitutes the expansion of
-\fIword1\fR, otherwise the expansion of \fIword2\fR.
+\fIword1\fR, otherwise the expansion of \fIword2\fR.  If the
+.BI | word2
+part is omitted, the construct is equivalent to
+.BI ${ variable :+ word1 } \fR.
 .PP
 The above notation is consistent with the POSIX shell, except for the
 .BI ${ variable :| word1 | word2 }
@@ -306,8 +309,7 @@ with \fB#\fR, the match is replaced only if it occurs at the beginning
 of the expanded value of \fIvariable\fR.  Conversely, if it begins
 with \fB%\fR, the match is replaced only if it occurs at the end of
 the expanded value of \fIvariable\fR.  To match the special characters
-(
-.BR / ,
+.RB ( / ,
 .BR # ,
 or
 .BR % )
@@ -636,7 +638,7 @@ is set and
 is not,
 .B wordsplit
 returns an empty word between each pair of contiguous delimiters.
-Consider, for example, the following fragmen:
+Consider, for example, the following fragment:
 .PP
 .EX
 struct wordsplit ws;
