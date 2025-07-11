@@ -14,7 +14,7 @@
 .\" You should have received a copy of the GNU General Public License
 .\" along with wordsplit.  If not, see <http://www.gnu.org/licenses/>.
 .\"
-.TH WORDSPLIT 3 "May 29, 2025" "WORDSPLIT" "Wordsplit User Reference"
+.TH WORDSPLIT 3 "May 30, 2025" "WORDSPLIT" "Wordsplit User Reference"
 .SH NAME
 wordsplit \- split string into words 
 .SH SYNOPSIS
@@ -602,8 +602,11 @@ are:
 .BR \- ,
 .BR + ,
 .BR ? ,
+.BR = ,
+.BR # ,
+.BR % ,
 and
-.BR = .
+.BR / .
 If any of these appears in \fBws_namechar\fR, the \fBwordsplit\fR (and
 \fBwordsplit_len\fR) function will return the
 .B WRDSE_USAGE

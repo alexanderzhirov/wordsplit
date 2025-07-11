@@ -319,6 +319,8 @@ const char *wordsplit_strerror (wordsplit_t *ws);
 
 void wordsplit_clearerr (wordsplit_t *ws);
 
+int wordsplit_wildmatch (char const *expr, char const *name, size_t len);
+
 enum
 {
   WS_ESC_C,     /* C-style escapes, for quoted strings */

@@ -352,7 +352,7 @@ wordsplit_init (struct wordsplit *wsp, const char *input, size_t len,
 
   if (wsp->ws_options & WRDSO_NAMECHAR)
     {
-      if (wsp->ws_namechar[strcspn(wsp->ws_namechar, "${}*@-+?=")])
+      if (wsp->ws_namechar[strcspn(wsp->ws_namechar, "${}*@-+?=#%/")])
 	return _wsplt_seterr (wsp, WRDSE_USAGE);
     }
   else
@@ -1436,7 +1436,7 @@ match_char_class (char const **pexpr, char c)
 #define END_OF_NAME(s,l) ((l) == 0 || *(s) == 0)
 #define NEXT_CHAR(s,l) (s++, l--)
 
-int
+static int
 wilder_match (char const *expr, char const *name, size_t len)
 {
   int c;
@@ -1495,7 +1495,7 @@ wilder_match (char const *expr, char const *name, size_t len)
 
 /* Return 0 if first LEN bytes of NAME match globbing pattern EXPR. */
 int
-wildmatch (char const *expr, char const *name, size_t len)
+wordsplit_wildmatch (char const *expr, char const *name, size_t len)
 {
   return wilder_match (expr, name, len) != WILD_TRUE;
 }
@@ -1527,7 +1527,7 @@ match_left (char const *pattern, char *string, size_t size, size_t *ret_len)
   size_t len = 0;
   while (len < size)
     {
-      if (wildmatch (pattern, string, len) == 0)
+      if (wordsplit_wildmatch (pattern, string, len) == 0)
 	{
 	  *ret_len = len;
 	  return string;
@@ -1542,7 +1542,7 @@ scan_left (char const *pattern, char *string, size_t size, size_t *ret_len)
 {
   while (1)
     {
-      if (wildmatch (pattern, string, size) == 0)
+      if (wordsplit_wildmatch (pattern, string, size) == 0)
 	{
 	  *ret_len = size;
 	  return string;
@@ -1560,7 +1560,7 @@ match_right (char const *pattern, char *string, size_t size, size_t *ret_len)
 {
   while (1)
     {
-      if (wildmatch (pattern, string, size) == 0)
+      if (wordsplit_wildmatch (pattern, string, size) == 0)
 	{
 	  *ret_len = size;
 	  return string;
@@ -1579,7 +1579,7 @@ scan_right (char const *pattern, char *string, size_t size, size_t *ret_len)
 	char *str = string + size;
 	while (len < size)
 	  {
-	    if (wildmatch(pattern, str, len) == 0)
+	    if (wordsplit_wildmatch (pattern, str, len) == 0)
 	      {
 		*ret_len = len;
 		return str;
