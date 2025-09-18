@@ -256,7 +256,7 @@ wordsplit_init0 (struct wordsplit *wsp)
 char const *wordsplit_escape[] = {
 	/* C-style escapes, for quoted strings */
 	[WS_ESC_C]     = "\\\\\"\"a\ab\bf\fn\nr\rt\tv\v",
-	/* C-style escapes, outsize of quoted strings */
+	/* C-style escapes, outside of quoted strings */
 	[WS_ESC_C_WS]  = "\\\\\"\"a\ab\bf\fn\nr\rt\tv\v  \t\t",
 	/* Escape double-quote and backslash. */
 	[WS_ESC_DQ]    = "\\\\\"\"",
